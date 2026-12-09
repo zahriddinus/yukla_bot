@@ -228,13 +228,15 @@ class Recognizer:
     async def search_song(self, query: str) -> list[SongResult]:
         """Search songs by title / artist text (Shazam search API)."""
         try:
-            raw = await self._shazam.search_track(query=query, limit=5)
+            # shazamio >= 0.9 removed search_track(); the iTunes-backed search
+            # returns a plain list of Shazam "track" dicts.
+            tracks = await self._shazam.search_tracks_via_itunes(query, limit=5)
         except Exception as exc:  # noqa: BLE001
             logger.exception("Shazam text search failed")
             raise RecognitionError("shazam_not_found", str(exc)) from exc
 
         results: list[SongResult] = []
-        for track in self._iter_tracks(raw or {})[:5]:
+        for track in (tracks or [])[:5]:
             try:
                 results.append(self._build_song({"track": track}))
             except Exception:  # noqa: BLE001 - skip malformed entries

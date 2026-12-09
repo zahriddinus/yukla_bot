@@ -9,9 +9,11 @@ yt-dlp>=2026.12.6
 yt-dlp-ejs>=0.9
 
 # Music recognition (Shazam).
-# NOTE: 0.7.0 is the newest release whose shazamio-core requirement can be
-# satisfied from PyPI (shazamio-core 1.1.2 used by 0.8.x was yanked).
-ShazamIO==0.7.0
+# 0.9+ (shazamio-core 2.0, wheels for win / linux x86_64 / aarch64). Do NOT go
+# back to 0.7.0: it pins pydantic==2.9.2, with which `import aiogram` alone
+# takes ~450 MB RAM (pydantic >= 2.11 builds the same schemas in ~150 MB).
+ShazamIO>=0.9,<0.10
+pydantic>=2.11
 
 # audioop was removed from the Python 3.13 stdlib; pydub (used by ShazamIO) needs it
 audioop-lts; python_version >= "3.13"

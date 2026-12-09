@@ -14,6 +14,10 @@
 # Optional overrides (env vars):
 #     APP_DIR=/opt/yukla-bot DB_NAME=yukla DB_USER=yukla DB_PASS=secret \
 #         sudo -E ./scripts/deploy_vps.sh
+#
+#     # Ubuntu 20.04 ships Python 3.8; point PYTHON at 3.10+ for the venv:
+#     sudo PYTHON=/opt/python/cpython-3.12.16-linux-x86_64-gnu/bin/python3.12 \
+#         bash ./scripts/deploy_vps.sh
 
 set -euo pipefail
 
@@ -23,6 +27,7 @@ DB_USER="${DB_USER:-yukla}"
 DB_PASS="${DB_PASS:-}"
 SERVICE="yukla-bot"
 RUN_USER="botuser"
+PYTHON="${PYTHON:-python3}"   # Python 3.10+ used for the virtualenv
 
 say()  { printf '\n==> %s\n' "$*"; }
 die()  { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
@@ -45,12 +50,28 @@ fi
 # --------------------------------------------------------------------------- #
 # 1. System packages
 # --------------------------------------------------------------------------- #
-PKGS=(python3 python3-venv python3-pip ffmpeg curl unzip)
+PKGS=(ffmpeg curl unzip)
+# The system python is only needed when no newer PYTHON was given. Skipping
+# python3-pip also avoids its build-essential/gcc recommends (~150 MB).
+[[ "$PYTHON" == "python3" ]] && PKGS+=(python3 python3-venv)
 [[ "$USE_SQLITE" -eq 1 ]] || PKGS+=(postgresql)
 say "Installing system packages (${PKGS[*]})"
 export DEBIAN_FRONTEND=noninteractive
-apt-get update -y -qq
-apt-get install -y -qq "${PKGS[@]}"
+# APT_MIRROR=http://ftp.fau.de/ubuntu uses that mirror for THIS install only
+# (a temporary source list; /etc/apt/sources.list is left untouched). Useful
+# when the cloud's default mirror is broken or slow (Oracle's returned 503).
+APT_OPTS=()
+if [[ -n "${APT_MIRROR:-}" ]]; then
+    codename="$(. /etc/os-release && echo "$VERSION_CODENAME")"
+    APT_LIST="$(mktemp)"
+    for pocket in "" -updates -security; do
+        echo "deb ${APT_MIRROR%/} ${codename}${pocket} main universe" >> "$APT_LIST"
+    done
+    APT_OPTS=(-o "Dir::Etc::sourcelist=$APT_LIST" -o "Dir::Etc::sourceparts=-")
+    say "Using apt mirror $APT_MIRROR"
+fi
+apt-get "${APT_OPTS[@]}" update -y -qq
+apt-get "${APT_OPTS[@]}" install -y -qq --no-install-recommends "${PKGS[@]}"
 
 # deno — JavaScript runtime yt-dlp needs for YouTube's "n challenge".
 # Without it YouTube downloads fail with "Requested format is not available".
@@ -128,9 +149,15 @@ fi
 # --------------------------------------------------------------------------- #
 # 4. Python environment
 # --------------------------------------------------------------------------- #
-say "Python virtualenv + dependencies"
-if [[ ! -d .venv ]]; then
-    python3 -m venv .venv
+say "Python virtualenv + dependencies ($PYTHON)"
+# yt-dlp (and so the bot) needs Python 3.10+. Ubuntu 20.04 ships 3.8: point
+# PYTHON at a newer interpreter, e.g. PYTHON=/opt/python/.../bin/python3.12
+if ! "$PYTHON" -c "import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)"; then
+    die "$PYTHON is $("$PYTHON" --version 2>&1) — Python 3.10+ is required. Set PYTHON=/path/to/python3.12"
+fi
+if [[ ! -x .venv/bin/python ]] || ! .venv/bin/python -c "import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)"; then
+    rm -rf .venv
+    "$PYTHON" -m venv .venv
 fi
 .venv/bin/python -m pip install --upgrade pip -q
 .venv/bin/python -m pip install -r requirements.txt -q
