@@ -166,9 +166,18 @@ _FORMAT_NO_WATERMARK = (
 # download and merge faster while still looking good on Telegram.
 _FORMAT_UNDER_50MB = (
     "best[height<=720][filesize<50M][ext=mp4]/"
+    # YouTube often only reports an approximate size ("≈7.5MiB") for the
+    # muxed 360p stream; without this line it is skipped and we fall into a
+    # DASH merge below.
+    "best[height<=720][filesize_approx<50M][ext=mp4]/"
     "best[height<=720][filesize<50M]/"
     "best[filesize<50M][ext=mp4]/"
     "best[filesize<50M]/"
+    # mp4 video + m4a audio merge cleanly into mp4; opus-in-mp4 fails on the
+    # server's older ffmpeg ("Stream #1:0 -> #0:1 (copy)").
+    # H.264 first: AV1 does not play on many older phones.
+    "bestvideo[height<=720][vcodec^=avc1]+bestaudio[ext=m4a]/"
+    "bestvideo[height<=720][ext=mp4]+bestaudio[ext=m4a]/"
     "bestvideo[height<=720]+bestaudio/"
     "best"
 )
