@@ -266,6 +266,26 @@ def _extract_url(message: Message) -> Optional[str]:
     return None
 
 
+def _youtube_oembed_title(url: str, timeout: float = 4.0) -> str:
+    """Blocking: a video's title from YouTube's public oEmbed endpoint ('' on failure)."""
+    import json
+    import urllib.parse
+    import urllib.request
+
+    vid = _extract_video_id(url)
+    if not vid:
+        return ""
+    api = "https://www.youtube.com/oembed?format=json&url=" + urllib.parse.quote(
+        f"https://www.youtube.com/watch?v={vid}", safe=""
+    )
+    try:
+        req = urllib.request.Request(api, headers={"User-Agent": "Mozilla/5.0"})
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            return str(json.load(resp).get("title") or "").strip()
+    except Exception:  # noqa: BLE001 - 401/404 for private videos, network errors
+        return ""
+
+
 def _fetch_youtube_title(url: str) -> str:
     now = time.monotonic()
     cached = _TITLE_CACHE.get(url)
@@ -284,13 +304,19 @@ def _fetch_youtube_title(url: str) -> str:
     }
     if settings.youtube_proxy:
         ydl_opts["proxy"] = settings.youtube_proxy
-    try:
-        with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-            info = ydl.extract_info(url, download=False)
-            raw = (info.get("title") or "").strip()
-            title = raw.rstrip(" |·-—•").strip()
-    except Exception:
-        return ""
+
+    # oEmbed first: ~0.05 s, not affected by YouTube's bot check, no proxy
+    # needed. yt-dlp (1-3 s direct, ~15 s through WARP) only as a fallback,
+    # e.g. for videos oEmbed refuses (private / age-restricted).
+    raw = _youtube_oembed_title(url)
+    if not raw:
+        try:
+            with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+                info = ydl.extract_info(url, download=False)
+                raw = (info.get("title") or "").strip()
+        except Exception:
+            return ""
+    title = raw.rstrip(" |·-—•").strip()
 
     _TITLE_CACHE[url] = (now, title)
     if len(_TITLE_CACHE) > 256:
