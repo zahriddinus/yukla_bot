@@ -42,6 +42,10 @@ from utils.url_utils import extract_youtube_video_id
 
 logger = logging.getLogger(__name__)
 
+# yt-dlp's cache (YouTube player + solved JS challenges). Under data/ (not in
+# git); yt-dlp creates the directory on first write.
+_YTDLP_CACHE_DIR = Path(__file__).resolve().parent.parent / "data" / "ytdlp-cache"
+
 # Characters that are not allowed in a Windows / POSIX file name.
 _BAD_CHARS = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
 
@@ -288,6 +292,10 @@ class Downloader:
             # ------------------------------------------------------------ #
             # Never run external programs other than ffmpeg
             "postprocessor_hooks": [],
+            # Persistent cache for YouTube player / JS-challenge results
+            # (~2-3 s faster per YouTube request). The service user has no
+            # writable ~/.cache, so keep it next to the database.
+            "cachedir": str(_YTDLP_CACHE_DIR),
         }
         # ffmpeg: use an explicit path only when it actually exists,
         # otherwise let yt-dlp find ffmpeg on PATH (Linux).
