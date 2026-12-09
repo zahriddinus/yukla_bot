@@ -26,7 +26,8 @@ main() {
     local STATE_DIR="${STATE_DIR:-/var/lib/yukla-bot}"
     local GIT_SSH="ssh -i $STATE_DIR/deploy_key -o IdentitiesOnly=yes -o UserKnownHostsFile=$STATE_DIR/known_hosts -o StrictHostKeyChecking=yes -o BatchMode=yes"
 
-    git_() { runuser -u "$RUN_USER" -- env GIT_SSH_COMMAND="$GIT_SSH" git -C "$APP_DIR" "$@"; }
+    # HOME: botuser has no home dir; ssh would warn about ~/.ssh every run.
+    git_() { runuser -u "$RUN_USER" -- env HOME="$STATE_DIR" GIT_SSH_COMMAND="$GIT_SSH" git -C "$APP_DIR" "$@"; }
     log() { echo "[auto-update] $*"; }
 
     cd "$APP_DIR"

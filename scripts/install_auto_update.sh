@@ -53,9 +53,9 @@ say "Deploy key (add to GitHub -> repo -> Settings -> Deploy keys, read-only):"
 cat "$STATE_DIR/deploy_key.pub"
 
 GIT_SSH="ssh -i $STATE_DIR/deploy_key -o IdentitiesOnly=yes -o UserKnownHostsFile=$STATE_DIR/known_hosts -o StrictHostKeyChecking=yes -o BatchMode=yes"
-git_() { runuser -u "$RUN_USER" -- env GIT_SSH_COMMAND="$GIT_SSH" git -C "$APP_DIR" "$@"; }
+git_() { runuser -u "$RUN_USER" -- env HOME="$STATE_DIR" GIT_SSH_COMMAND="$GIT_SSH" git -C "$APP_DIR" "$@"; }
 
-if ! runuser -u "$RUN_USER" -- env GIT_SSH_COMMAND="$GIT_SSH" git ls-remote -q "$REPO" "$BRANCH" >/dev/null 2>&1; then
+if ! runuser -u "$RUN_USER" -- env HOME="$STATE_DIR" GIT_SSH_COMMAND="$GIT_SSH" git ls-remote -q "$REPO" "$BRANCH" >/dev/null 2>&1; then
     die "cannot read $REPO with the deploy key — add the key above to the repo, then re-run"
 fi
 
