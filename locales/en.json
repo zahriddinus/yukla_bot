@@ -56,7 +56,7 @@
   "admin_unbanned": "✅ {user_id} has been unbanned.",
   "admin_user_not_found": "❌ User not found.",
   "admin_id_invalid": "⚠️ Please enter a valid numeric ID.",
-  "login_required": "🔒 This content requires login. Please refresh the cookies.txt file.",
+  "login_required": "🔒 This content is private or requires signing in — it couldn't be downloaded. Please send a link to a public post or video.",
   "image_post": "🖼 Downloading image post...",
   "instagram_image_post": "🖼 Downloading Instagram images...",
   "processing_background": "⏳ Processing... Please wait.",

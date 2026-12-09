@@ -302,9 +302,11 @@ class Downloader:
     def _maybe_add_impersonate(
         self, opts: dict[str, Any], platform: str
     ) -> None:
-        """Add the impersonate option only when this platform needs it."""
+        """Per-platform network options: TLS impersonation, YouTube proxy."""
         if _DEFAULT_IMPERSONATE is not None and platform in _IMPERSONATE_PLATFORMS:
             opts["impersonate"] = _DEFAULT_IMPERSONATE
+        if platform == "youtube" and settings.youtube_proxy:
+            opts["proxy"] = settings.youtube_proxy
 
     def _video_opts(self, unique_name: str, platform: str = "") -> dict[str, Any]:
         """
@@ -508,7 +510,9 @@ class Downloader:
         # picks the default video+audio combo (e.g. 399+251), the later
         # download from this instance gets HTTP 403; extracting with an
         # audio selector works for both the audio AND the video download.
-        ydl = yt_dlp.YoutubeDL({**self._base_opts(), "format": self._audio_opts("prefetch")["format"]})
+        opts = {**self._base_opts(), "format": self._audio_opts("prefetch")["format"]}
+        self._maybe_add_impersonate(opts, "youtube")  # YouTube proxy, if any
+        ydl = yt_dlp.YoutubeDL(opts)
         try:
             info = ydl.extract_info(url, download=False)
         except Exception:

@@ -282,6 +282,8 @@ def _fetch_youtube_title(url: str) -> str:
         "retries": 1,
         "extractor_retries": 1,
     }
+    if settings.youtube_proxy:
+        ydl_opts["proxy"] = settings.youtube_proxy
     try:
         with yt_dlp.YoutubeDL(ydl_opts) as ydl:
             info = ydl.extract_info(url, download=False)

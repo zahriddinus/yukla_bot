@@ -56,7 +56,7 @@
   "admin_unbanned": "✅ {user_id} blokdan chiqarildi.",
   "admin_user_not_found": "❌ Bunday foydalanuvchi topilmadi.",
   "admin_id_invalid": "⚠️ To‘g‘ri ID raqam kiriting.",
-  "login_required": "🔒 Bu kontentni yuklash uchun login kerak. Iltimos, cookies.txt faylini yangilang.",
+  "login_required": "🔒 Bu kontent yopiq yoki faqat akkaunt orqali ko'rinadi — uni yuklab bo'lmadi. Ochiq (public) post yoki video havolasini yuboring.",
   "image_post": "🖼 Rasm posti yuklanmoqda...",
   "video_unavailable": "❌ Bu video mavjud emas yoki o‘chirilgan.",
   "unsupported_url": "❌ Qo‘llab-quvvatlanmaydigan havola.",

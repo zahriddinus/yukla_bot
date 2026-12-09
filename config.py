@@ -121,6 +121,12 @@ class Settings:
     # 10,000 quota units/day (~100 searches/day, 100 units per search).
     youtube_api_key: str = os.getenv("YOUTUBE_API_KEY", "")
 
+    # Proxy used ONLY for YouTube (yt-dlp). YouTube answers "Sign in to
+    # confirm you're not a bot" to datacenter IPs (Oracle, AWS, ...); a local
+    # Cloudflare WARP proxy (scripts/setup_warp.sh) gives it a clean IP.
+    # Example: socks5://127.0.0.1:40000. Empty = direct connection.
+    youtube_proxy: str = os.getenv("YOUTUBE_PROXY", "")
+
     # Fast audio stream path (Piped / Invidious). When enabled, the music
     # search pick flow resolves a direct audio URL (200-500 ms) and downloads
     # it with aiohttp, skipping yt-dlp's slow metadata extraction.

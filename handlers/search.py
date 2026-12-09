@@ -156,6 +156,8 @@ def _search_sync(query: str, limit: int = TOTAL_RESULTS) -> list[dict[str, Any]]
         "noplaylist": True,
         "default_search": f"ytsearch{limit}",
     }
+    if settings.youtube_proxy:
+        ydl_opts["proxy"] = settings.youtube_proxy
     with yt_dlp.YoutubeDL(ydl_opts) as ydl:
         info = ydl.extract_info(f"ytsearch{limit}:{query}", download=False)
         entries = info.get("entries") or []
