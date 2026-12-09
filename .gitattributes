@@ -1,0 +1,7 @@
+# Keep LF line endings everywhere: the bot runs on Linux, and a CRLF
+# shell script (scripts/*.sh) fails there with a "\r: command not found" error.
+* text=auto eol=lf
+*.sh text eol=lf
+*.webp binary
+*.png binary
+*.jpg binary

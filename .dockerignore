@@ -1,0 +1,34 @@
+# Keep the image small and free of secrets / local state.
+
+# Virtualenvs and build junk
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Git
+.git/
+.gitignore
+
+# Secrets and local state — NEVER bake these into the image
+.env
+cookies.txt
+cookies_fixed.txt
+cookies*.txt
+.env.*
+!.env.example
+*.bak
+*.backup
+tg-bot-api/
+tg-bot-api-data/
+bgutil-pot-*
+*.session
+logs/
+downloads/
+data/
+
+# Archives / docs
+*.tar.gz
+*.zip
+*.log

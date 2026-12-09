@@ -1,0 +1,41 @@
+# Telegram bot framework (async, 3.x)
+aiogram>=3.7,<4
+
+# yt-dlp releases frequently — pin only the minimum, update often with
+# `pip install -U yt-dlp`.
+yt-dlp>=2026.12.6
+# Solver scripts for YouTube's "n challenge". Also needs a JS runtime on the
+# host: deno (recommended) or Node.js 20+ — see JS_RUNTIMES in .env.example.
+yt-dlp-ejs>=0.9
+
+# Music recognition (Shazam).
+# NOTE: 0.7.0 is the newest release whose shazamio-core requirement can be
+# satisfied from PyPI (shazamio-core 1.1.2 used by 0.8.x was yanked).
+ShazamIO==0.7.0
+
+# audioop was removed from the Python 3.13 stdlib; pydub (used by ShazamIO) needs it
+audioop-lts; python_version >= "3.13"
+
+# Database ORM + async SQLite driver
+SQLAlchemy[asyncio]>=2.0.30,<3
+aiosqlite>=0.20,<1
+# Optional PostgreSQL driver (Supabase, Neon, RDS, ...)
+asyncpg>=0.29,<1
+
+# TLS impersonation for TikTok / Snapchat / Instagram (used via yt-dlp)
+curl_cffi>=0.7
+
+# Environment variables
+python-dotenv>=1.0,<2
+
+# Optional Redis for task queue / caching
+redis>=5.0,<6
+
+# HTTP client (used by ShazamIO / lyrics API)
+aiohttp>=3.9,<4
+
+# System monitoring (admin server stats)
+psutil>=5.9.0
+
+# Excel export in the admin panel
+openpyxl>=3.1

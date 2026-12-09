@@ -1,0 +1,44 @@
+# Secrets — never commit
+.env
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# Runtime data
+data/
+downloads/
+logs/
+*.db
+*.sqlite3
+
+# Cookies (Instagram / YouTube / TikTok session) — never commit
+cookies.txt
+cookies_fixed.txt
+cookies*.txt
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+
+# Local Telegram Bot API server (its data dir contains the bot TOKEN)
+tg-bot-api/
+tg-bot-api-data/
+
+# Platform binaries — install per host (apt / winget / deploy scripts)
+ffmpeg
+ffprobe
+ffmpeg.exe
+ffprobe.exe
+bin/
+bgutil-pot-*
+
+# Backups / local env variants
+*.bak
+*.backup
+.env.*
+!.env.example
