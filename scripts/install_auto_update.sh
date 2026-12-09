@@ -63,7 +63,8 @@ fi
 say "Linking $APP_DIR to $REPO ($BRANCH)"
 chown -R "$RUN_USER:$RUN_USER" "$APP_DIR"
 if [[ ! -d "$APP_DIR/.git" ]]; then
-    git_ init -q -b "$BRANCH"
+    git_ init -q   # (no `-b`: Ubuntu 20.04 ships git 2.25)
+    git_ symbolic-ref HEAD "refs/heads/$BRANCH"
     git_ remote add origin "$REPO"
 else
     git_ remote set-url origin "$REPO"
