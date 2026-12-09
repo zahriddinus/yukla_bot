@@ -1,0 +1,89 @@
+#!/usr/bin/env bash
+#
+# auto_update.sh — pull the newest code from GitHub and restart the bot.
+#
+# Run every minute by yukla-bot-update.timer (see install_auto_update.sh).
+# Flow:
+#   1. git fetch; nothing new -> exit quietly.
+#   2. git reset --hard origin/main  (untracked files such as .env,
+#      cookies.txt, data/, .venv/ are never touched).
+#   3. requirements.txt changed -> pip install.
+#   4. Syntax-check every .py file; on failure roll back and stop.
+#   5. Only docs changed (*.md, scripts/, .github/) -> no restart.
+#   6. Restart yukla-bot and wait for "Run polling"; if the bot does not
+#      come up, roll back to the previous commit and restart that.
+#
+# Everything is inside main() so bash reads the whole script before running
+# it: this file may itself be replaced by the `git reset` below.
+
+set -euo pipefail
+
+main() {
+    local APP_DIR="${APP_DIR:-/opt/yukla-bot}"
+    local SERVICE="${SERVICE:-yukla-bot}"
+    local RUN_USER="${RUN_USER:-botuser}"
+    local BRANCH="${BRANCH:-main}"
+    local STATE_DIR="${STATE_DIR:-/var/lib/yukla-bot}"
+    local GIT_SSH="ssh -i $STATE_DIR/deploy_key -o IdentitiesOnly=yes -o UserKnownHostsFile=$STATE_DIR/known_hosts -o StrictHostKeyChecking=yes -o BatchMode=yes"
+
+    git_() { runuser -u "$RUN_USER" -- env GIT_SSH_COMMAND="$GIT_SSH" git -C "$APP_DIR" "$@"; }
+    log() { echo "[auto-update] $*"; }
+
+    cd "$APP_DIR"
+    git_ fetch -q origin "$BRANCH"
+    local old new
+    old="$(git_ rev-parse HEAD)"
+    new="$(git_ rev-parse "origin/$BRANCH")"
+    [[ "$old" == "$new" ]] && return 0
+
+    local changed
+    changed="$(git_ diff --name-only "$old" "$new")"
+    log "update ${old:0:7} -> ${new:0:7}: $(git_ log -1 --format=%s "$new")"
+    log "changed: $(echo "$changed" | tr '\n' ' ')"
+
+    rollback() {
+        log "ROLLBACK to ${old:0:7}: $1"
+        git_ reset -q --hard "$old"
+        if echo "$changed" | grep -qx "requirements.txt"; then
+            "$APP_DIR/.venv/bin/python" -m pip install -q -r "$APP_DIR/requirements.txt" || true
+        fi
+        systemctl restart "$SERVICE"
+    }
+
+    git_ reset -q --hard "$new"
+
+    if echo "$changed" | grep -qx "requirements.txt"; then
+        log "requirements.txt changed -> pip install"
+        if ! "$APP_DIR/.venv/bin/python" -m pip install -q -r requirements.txt; then
+            rollback "pip install failed"; return 1
+        fi
+    fi
+
+    if ! runuser -u "$RUN_USER" -- "$APP_DIR/.venv/bin/python" -m compileall -q \
+            bot.py config.py handlers services database middlewares keyboards utils >/dev/null; then
+        rollback "syntax error in the new code"; return 1
+    fi
+
+    # Docs / helper scripts only -> the running bot is unaffected.
+    if ! echo "$changed" | grep -qvE '(\.md$|^scripts/|^\.github/|^\.gitignore$|^\.gitattributes$|^\.dockerignore$|^Dockerfile$)'; then
+        log "only docs/scripts changed -> no restart"
+        return 0
+    fi
+
+    log "restarting $SERVICE"
+    local since
+    since="$(date '+%Y-%m-%d %H:%M:%S')"
+    systemctl restart "$SERVICE"
+    for _ in $(seq 1 36); do   # up to 3 minutes (the first start compiles .pyc)
+        sleep 5
+        if journalctl -u "$SERVICE" --since "$since" -o cat | grep -q "Run polling"; then
+            log "OK: ${new:0:7} is running"
+            return 0
+        fi
+    done
+    rollback "bot did not start with ${new:0:7}"
+    return 1
+}
+
+main "$@"
+exit $?
