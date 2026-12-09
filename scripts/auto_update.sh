@@ -26,8 +26,10 @@ main() {
     local STATE_DIR="${STATE_DIR:-/var/lib/yukla-bot}"
     local GIT_SSH="ssh -i $STATE_DIR/deploy_key -o IdentitiesOnly=yes -o UserKnownHostsFile=$STATE_DIR/known_hosts -o StrictHostKeyChecking=yes -o BatchMode=yes"
 
-    # HOME: botuser has no home dir; ssh would warn about ~/.ssh every run.
-    git_() { runuser -u "$RUN_USER" -- env HOME="$STATE_DIR" GIT_SSH_COMMAND="$GIT_SSH" git -C "$APP_DIR" "$@"; }
+    # setpriv (not runuser): no PAM "session opened/closed" lines in the
+    # journal every minute. HOME: botuser has no home dir (ssh wants ~/.ssh).
+    as_user() { setpriv --reuid="$RUN_USER" --regid="$RUN_USER" --init-groups env HOME="$STATE_DIR" "$@"; }
+    git_() { as_user GIT_SSH_COMMAND="$GIT_SSH" git -C "$APP_DIR" "$@"; }
     log() { echo "[auto-update] $*"; }
 
     cd "$APP_DIR"
@@ -60,7 +62,7 @@ main() {
         fi
     fi
 
-    if ! runuser -u "$RUN_USER" -- "$APP_DIR/.venv/bin/python" -m compileall -q \
+    if ! as_user "$APP_DIR/.venv/bin/python" -m compileall -q \
             bot.py config.py handlers services database middlewares keyboards utils >/dev/null; then
         rollback "syntax error in the new code"; return 1
     fi

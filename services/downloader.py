@@ -38,6 +38,7 @@ from yt_dlp.networking.impersonate import ImpersonateTarget
 from config import settings
 from services import audio_utils
 from services.tiktok_fallback import is_network_error
+from utils.url_utils import extract_youtube_video_id
 
 logger = logging.getLogger(__name__)
 
@@ -478,17 +479,23 @@ class Downloader:
     _PREFETCH_MAX = 30        # live YoutubeDL instances kept at most
     _PREFETCH_WAIT = 15.0     # max seconds a download waits for a running prefetch
 
+    @staticmethod
+    def _prefetch_key(url: str) -> str:
+        """Video id, so youtu.be/X, watch?v=X and X?si=... share one prefetch."""
+        return extract_youtube_video_id(url) or url
+
     def prefetch(self, url: str) -> None:
         """Start extracting `url` in the background (YouTube only, idempotent)."""
         if detect_platform(url) != "youtube":
             return
-        if url in self._prefetch_tasks or url in self._prefetched:
+        key = self._prefetch_key(url)
+        if key in self._prefetch_tasks or key in self._prefetched:
             return
         task = asyncio.ensure_future(asyncio.to_thread(self._prefetch_sync, url))
-        self._prefetch_tasks[url] = task
+        self._prefetch_tasks[key] = task
 
         def _done(t: asyncio.Task) -> None:
-            self._prefetch_tasks.pop(url, None)
+            self._prefetch_tasks.pop(key, None)
             if not t.cancelled() and t.exception() is not None:
                 logger.debug("Prefetch failed for %s: %s", url, t.exception())
 
@@ -512,7 +519,7 @@ class Downloader:
 
     def _store_prefetched(self, url: str, ydl: Any, info: dict[str, Any]) -> None:
         now = time.monotonic()
-        self._prefetched[url] = (now, ydl, info)
+        self._prefetched[self._prefetch_key(url)] = (now, ydl, info)
         stale = [u for u, (ts, _y, _i) in self._prefetched.items() if now - ts > self._PREFETCH_TTL]
         while len(self._prefetched) - len(stale) > self._PREFETCH_MAX:
             stale.append(min(self._prefetched, key=lambda u: self._prefetched[u][0]))
@@ -526,13 +533,14 @@ class Downloader:
 
     async def _take_prefetched(self, url: str) -> Optional[tuple[float, Any, dict[str, Any]]]:
         """The prefetched (ts, ydl, info) for `url` — waits for a running prefetch."""
-        task = self._prefetch_tasks.get(url)
+        key = self._prefetch_key(url)
+        task = self._prefetch_tasks.get(key)
         if task is not None and not task.done():
             try:
                 await asyncio.wait_for(asyncio.shield(task), timeout=self._PREFETCH_WAIT)
             except Exception:  # noqa: BLE001 - timeout / failed prefetch -> normal path
                 return None
-        entry = self._prefetched.pop(url, None)  # exclusive use while downloading
+        entry = self._prefetched.pop(key, None)  # exclusive use while downloading
         if entry is None or time.monotonic() - entry[0] > self._PREFETCH_TTL:
             if entry is not None:
                 entry[1].close()
@@ -579,7 +587,7 @@ class Downloader:
     def _store_prefetched_keep_ts(self, url: str, ts: float, ydl: Any, info: dict[str, Any]) -> None:
         """Put a used entry back without refreshing its age."""
         self._store_prefetched(url, ydl, info)
-        self._prefetched[url] = (ts, ydl, info)
+        self._prefetched[self._prefetch_key(url)] = (ts, ydl, info)
 
     @staticmethod
     def _run_download(url: str, opts: dict[str, Any]) -> dict[str, Any]:
