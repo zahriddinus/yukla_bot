@@ -15,6 +15,9 @@
 #     APP_DIR=/opt/yukla-bot DB_NAME=yukla DB_USER=yukla DB_PASS=secret \
 #         sudo -E ./scripts/deploy_vps.sh
 #
+#     # Install everything but leave the bot stopped (server migration):
+#     sudo NO_START=1 bash ./scripts/deploy_vps.sh
+#
 #     # Ubuntu 20.04 ships Python 3.8; point PYTHON at 3.10+ for the venv:
 #     sudo PYTHON=/opt/python/cpython-3.12.16-linux-x86_64-gnu/bin/python3.12 \
 #         bash ./scripts/deploy_vps.sh
@@ -28,6 +31,8 @@ DB_PASS="${DB_PASS:-}"
 SERVICE="yukla-bot"
 RUN_USER="botuser"
 PYTHON="${PYTHON:-python3}"   # Python 3.10+ used for the virtualenv
+NO_START="${NO_START:-0}"     # 1 = install + enable, but do not start the bot
+                              # (server migration: the old server still polls)
 
 say()  { printf '\n==> %s\n' "$*"; }
 die()  { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
@@ -206,6 +211,11 @@ WantedBy=multi-user.target
 EOF
 
 systemctl daemon-reload
+if [[ "$NO_START" == "1" ]]; then
+    systemctl enable "$SERVICE"
+    say "NO_START=1: ${SERVICE} is installed and enabled but NOT started"
+    exit 0
+fi
 systemctl enable --now "$SERVICE"
 
 say "Waiting for the bot to come up"

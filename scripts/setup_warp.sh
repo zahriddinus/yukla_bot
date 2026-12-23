@@ -29,7 +29,11 @@ WIREPROXY_VER="1.1.3"
 say() { printf '\n==> %s\n' "$*"; }
 die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 [[ "$EUID" -eq 0 ]] || die "run as root (sudo)"
-[[ "$(uname -m)" == "x86_64" ]] || die "this script downloads amd64 binaries"
+case "$(uname -m)" in            # x86 VM (E2.1.Micro) or Ampere ARM (A1.Flex)
+    x86_64)         ARCH=amd64 ;;
+    aarch64|arm64)  ARCH=arm64 ;;
+    *) die "unsupported CPU $(uname -m) (amd64 / arm64 only)" ;;
+esac
 
 as_user() { setpriv --reuid="$RUN_USER" --regid="$RUN_USER" --init-groups env HOME="$W" "$@"; }
 
@@ -39,14 +43,14 @@ if ! command -v wgcf >/dev/null || ! command -v wireproxy >/dev/null; then
     tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
     (
         cd "$tmp"
-        curl -fsSLO "https://github.com/ViRb3/wgcf/releases/download/v$WGCF_VER/wgcf_${WGCF_VER}_linux_amd64"
+        curl -fsSLO "https://github.com/ViRb3/wgcf/releases/download/v$WGCF_VER/wgcf_${WGCF_VER}_linux_${ARCH}"
         curl -fsSL -o wgcf.sums "https://github.com/ViRb3/wgcf/releases/download/v$WGCF_VER/checksums.txt"
-        curl -fsSLO "https://github.com/windtf/wireproxy/releases/download/v$WIREPROXY_VER/wireproxy_linux_amd64.tar.gz"
+        curl -fsSLO "https://github.com/windtf/wireproxy/releases/download/v$WIREPROXY_VER/wireproxy_linux_${ARCH}.tar.gz"
         curl -fsSL -o wireproxy.sums "https://github.com/windtf/wireproxy/releases/download/v$WIREPROXY_VER/checksums.txt"
-        grep " wgcf_${WGCF_VER}_linux_amd64\$" wgcf.sums | sha256sum -c -
-        grep " wireproxy_linux_amd64.tar.gz\$" wireproxy.sums | sha256sum -c -
-        tar -xzf wireproxy_linux_amd64.tar.gz wireproxy
-        install -m 755 "wgcf_${WGCF_VER}_linux_amd64" /usr/local/bin/wgcf
+        grep " wgcf_${WGCF_VER}_linux_${ARCH}\$" wgcf.sums | sha256sum -c -
+        grep " wireproxy_linux_${ARCH}.tar.gz\$" wireproxy.sums | sha256sum -c -
+        tar -xzf wireproxy_linux_${ARCH}.tar.gz wireproxy
+        install -m 755 "wgcf_${WGCF_VER}_linux_${ARCH}" /usr/local/bin/wgcf
         install -m 755 wireproxy /usr/local/bin/wireproxy
     )
 fi
