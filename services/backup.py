@@ -92,6 +92,7 @@ def _snapshot_sync(db_path: Path, dest_dir: Path, stamp: str) -> BackupResult:
         tmp_gz = final.with_suffix(final.suffix + ".part")
         with raw.open("rb") as fin, gzip.open(tmp_gz, "wb", compresslevel=9) as fout:
             shutil.copyfileobj(fin, fout)
+        tmp_gz.chmod(0o600)  # user data: readable by the bot user only
         tmp_gz.replace(final)
     finally:
         raw.unlink(missing_ok=True)
