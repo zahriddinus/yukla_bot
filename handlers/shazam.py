@@ -25,7 +25,7 @@ from config import settings
 from database import AsyncSessionLocal
 from database import crud
 from services.cache import cache_get, cache_set
-from services.recognizer import RecognitionError, Recognizer, SongResult
+from services.recognizer import RecognitionError, Recognizer, SongResult, fmt_offset
 from services.signature import branded
 from services.task_manager import spawn, user_download_gate
 from utils.telegram import (
@@ -90,7 +90,7 @@ async def _links_keyboard(song: SongResult, _: Callable[..., str]) -> InlineKeyb
         }
         await cache_set(f"shzsav:{token}", summary, ttl=3600)
         rows.append(
-            [InlineKeyboardButton(text=f"❤️ {_('save_song')}", callback_data=f"sav:{token}")]
+            [InlineKeyboardButton(text=_('save_song'), callback_data=f"sav:{token}")]
         )
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
@@ -127,9 +127,21 @@ async def _reply_song(
     source: str,
     user_id: int,
     _: Callable[..., str],
+    position: Optional[tuple[int, int]] = None,
 ) -> None:
-    """Send a rich song result (cover + caption + buttons) and save history."""
+    """
+    Send a rich song result (cover + caption + buttons) and save history.
+
+    `position` = (index, total) when one clip held several songs: the card
+    then starts with "🎵 2/3 · ⏱ 0:48" so the user knows where each one plays.
+    """
     text = _("shazam_found", title=song.title, artist=song.artist)
+    if position is not None and position[1] > 1:
+        at = song.extra.get("at")
+        header = f"🎵 {position[0]}/{position[1]}"
+        if isinstance(at, (int, float)):
+            header += f" · ⏱ {fmt_offset(at)}"
+        text = f"{header}\n{text}"
     if song.album:
         text += f"\n💿 {song.album}"
 
@@ -212,11 +224,17 @@ async def recognize_media(
     path: Optional[Path] = None
     try:
         path = await _download_by_id(user_id, message.bot, file_id, kind)
-        song, lyrics_task = await recognizer.recognize_file(path)
+        songs = await recognizer.recognize_all(path)
     except RecognitionError as exc:
         logger.info("Recognition failed: %s", exc.detail)
         await safe_delete(status)
         await message.answer(_(exc.key))
+        return
+    except TelegramBadRequest as exc:
+        # "file is too big": the Bot API only downloads files up to 20 MB.
+        logger.info("Recognition download refused: %s", exc)
+        await safe_delete(status)
+        await message.answer(_("shazam_file_too_big"))
         return
     except Exception:  # noqa: BLE001
         logger.exception("Shazam media handler error")
@@ -232,17 +250,42 @@ async def recognize_media(
                 logger.debug("Could not delete %s", path, exc_info=True)
 
     await safe_delete(status)
-    await _reply_song(message, song, kind, user_id, _)
+    await reply_songs(message, songs, kind, user_id, _)
 
-    # Lyrics arrive as a follow-up message (fetched in the background)
+
+async def reply_songs(
+    message: Message,
+    songs: list[SongResult],
+    source: str,
+    user_id: int,
+    _: Callable[..., str],
+) -> None:
+    """One card per song found (numbered when there is more than one)."""
+    for index, song in enumerate(songs, start=1):
+        await _reply_song(message, song, source, user_id, _, position=(index, len(songs)))
+
+
+async def recognize_path(
+    message: Message,
+    path: Path,
+    source: str,
+    user_id: int,
+    _: Callable[..., str],
+    status: Optional[Message] = None,
+) -> None:
+    """
+    Recognize a local media file and reply (used for links: the video was
+    re-downloaded as audio). The caller owns `path` and deletes it.
+    """
     try:
-        lyrics = await lyrics_task
-        if lyrics:
-            await message.answer(f"{_('lyrics')}\n\n{lyrics[:4000]}")
-        else:
-            await message.answer(_("no_lyrics"))
-    except Exception:  # noqa: BLE001
-        logger.debug("Lyrics task failed", exc_info=True)
+        songs = await recognizer.recognize_all(path)
+    except RecognitionError as exc:
+        logger.info("Recognition failed: %s", exc.detail)
+        await safe_delete(status)
+        await message.answer(_(exc.key))
+        return
+    await safe_delete(status)
+    await reply_songs(message, songs, source, user_id, _)
 
 
 # --------------------------------------------------------------------------- #

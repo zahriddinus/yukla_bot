@@ -107,10 +107,11 @@ def _group_button(_: Callable[..., str]) -> InlineKeyboardButton:
 def _video_keyboard(
     _: Callable[..., str], ref_id: Optional[int] = None
 ) -> InlineKeyboardMarkup:
-    """Keyboard for videos: "🎧 Get the audio" (if ref_id), Add-to-group."""
+    """Keyboard for videos: "🎧 Get the audio" (if ref_id), find songs, Add-to-group."""
     rows: list[list[InlineKeyboardButton]] = []
     if ref_id:
         rows.append([InlineKeyboardButton(text=_("btn_get_audio"), callback_data=f"sw:a:{ref_id}")])
+    rows.append([InlineKeyboardButton(text=_("fx_recognize"), callback_data=f"rc:{ref_id or 0}")])
     rows.append([_group_button(_)])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
@@ -1295,6 +1296,76 @@ async def handle_switch_format(callback: CallbackQuery, _: Callable[..., str]) -
         callback.message, _, ref.url, ref.platform, as_audio=(kind == "a"),
         status=status, title_hint=title, user_id=callback.from_user.id,
     )
+
+
+# Bot API getFile limit: bigger files cannot be fetched back from Telegram.
+_TG_DOWNLOAD_LIMIT = 20 * 1024 * 1024
+
+
+@router.callback_query(F.data.startswith("rc:"))
+async def handle_recognize_video(callback: CallbackQuery, _: Callable[..., str]) -> None:
+    """
+    "🔍 Qo'shiqni aniqlash" under a downloaded video: find the song(s) in it.
+
+    Videos up to 20 MB are fetched back from Telegram (no new request to the
+    platform). Bigger ones are re-downloaded from the original link as audio
+    only, which is small and fast.
+    """
+    message = callback.message
+    if message is None:
+        await callback.answer()
+        return
+    try:
+        ref_id = int((callback.data or "").split(":")[1])
+    except (IndexError, ValueError):
+        ref_id = 0
+    user_id = callback.from_user.id
+    await callback.answer(_("shazam_searching"))
+
+    from handlers import shazam  # local: shazam imports this module's helpers
+
+    media = message.video or message.document
+    if media is not None and (media.file_size or 0) <= _TG_DOWNLOAD_LIMIT:
+        shazam.schedule_recognition(message, "video", media.file_id, user_id, _)
+        return
+
+    ref = None
+    if ref_id:
+        async with AsyncSessionLocal() as session:
+            ref = await crud.get_link_ref(session, ref_id)
+    if ref is None:
+        await safe_send(message, _("shazam_file_too_big"))
+        return
+    if not check_rate_limit(user_id):
+        await safe_send(message, _("too_many_downloads"))
+        return
+    spawn(_recognize_link_background(message, _, ref.url, ref.platform, user_id))
+
+
+async def _recognize_link_background(
+    message: Message, _: Callable[..., str], url: str, platform: str, user_id: int
+) -> None:
+    """Re-download `url` as audio and run multi-song recognition on it."""
+    from handlers import shazam
+
+    status = await send_processing_message(message)
+    files: list[Path] = []
+    try:
+        async with user_download_gate(user_id):
+            result = await downloader.download(url, platform, as_audio=True)
+            files = [result.file_path, *result.extra_files]
+            await shazam.recognize_path(message, result.file_path, "video", user_id, _, status)
+    except DownloadError as exc:
+        logger.warning("Recognize-by-link download failed (%s): %s", exc.key, exc.detail)
+        await safe_delete(status)
+        await safe_send(message, _error_text(_, exc, files=None))
+    except Exception:  # noqa: BLE001 - absolute safety net
+        logger.exception("Recognize-by-link failed for %s", url)
+        await safe_delete(status)
+        await safe_send(message, _("error_generic"))
+    finally:
+        if files:
+            await downloader.cleanup(files)
 
 
 @router.callback_query(F.data.startswith("ext:"))

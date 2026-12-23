@@ -283,5 +283,7 @@
   "backup_in_progress": "🗄 Creating a backup...",
   "backup_failed": "❌ Backup failed. Check the server log.",
   "backup_unavailable": "ℹ️ Backups work only with a SQLite database.",
-  "cmd_backup": "🗄 Database backup"
+  "cmd_backup": "🗄 Database backup",
+  "shazam_file_too_big": "📦 The file is over 20 MB, so Telegram won't hand it to the bot. To find the song, send the video's link instead (Instagram, TikTok, YouTube...).",
+  "shazam_busy": "⏳ Shazam is busy right now. Please try again in a minute."
 }

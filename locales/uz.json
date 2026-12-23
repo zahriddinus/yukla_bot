@@ -283,5 +283,7 @@
   "backup_in_progress": "🗄 Zaxira nusxa tayyorlanmoqda...",
   "backup_failed": "❌ Zaxira nusxa olishda xato. Server logini tekshiring.",
   "backup_unavailable": "ℹ️ Zaxira faqat SQLite bazasi uchun ishlaydi.",
-  "cmd_backup": "🗄 Bazaning zaxira nusxasi"
+  "cmd_backup": "🗄 Bazaning zaxira nusxasi",
+  "shazam_file_too_big": "📦 Fayl 20 MB dan katta, Telegram uni botga bermaydi. Qo‘shiqni aniqlash uchun videoning linkini yuboring (Instagram, TikTok, YouTube...).",
+  "shazam_busy": "⏳ Shazam hozir juda band. 1 daqiqadan so‘ng qayta urinib ko‘ring."
 }
