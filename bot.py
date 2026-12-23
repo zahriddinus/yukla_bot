@@ -30,6 +30,7 @@ from handlers import register_handlers, register_middlewares
 from middlewares.i18n import translator
 from services.cleanup import cleanup_worker
 from services.weekly import weekly_chart_worker
+from services.backup import backup_worker
 from services.warmup import warmup
 from utils.logger import setup_logging
 from utils.telegram import IgnoreStaleCallbackAnswer
@@ -76,6 +77,7 @@ async def _set_commands(bot: Bot) -> None:
         admin_commands = commands + [
             BotCommand(command="admin", description=_command_description(code, "cmd_admin")),
             BotCommand(command="user", description=_command_description(code, "cmd_user")),
+            BotCommand(command="backup", description=_command_description(code, "cmd_backup")),
         ]
         try:
             await bot.set_my_commands(
@@ -248,6 +250,7 @@ async def main() -> None:
     # 7. Long-polling loop
     cleanup_task: asyncio.Task | None = None
     weekly_task: asyncio.Task | None = None
+    backup_task: asyncio.Task | None = None
     try:
         await on_startup(bot)
 
@@ -260,6 +263,9 @@ async def main() -> None:
         # 7a-2. Weekly "top of the week" broadcast (Mondays 10:00 Tashkent).
         weekly_task = asyncio.create_task(weekly_chart_worker(bot))
 
+        # 7a-3. Daily database backup to the admin (04:00 Tashkent).
+        backup_task = asyncio.create_task(backup_worker(bot))
+
         # 7b. Start polling
         logger.info("Starting polling...")
         await dp.start_polling(
@@ -268,12 +274,13 @@ async def main() -> None:
         )
     finally:
         # Stop the background workers gracefully
-        if weekly_task is not None:
-            weekly_task.cancel()
-            try:
-                await weekly_task
-            except asyncio.CancelledError:
-                pass
+        for task in (weekly_task, backup_task):
+            if task is not None:
+                task.cancel()
+                try:
+                    await task
+                except asyncio.CancelledError:
+                    pass
         if cleanup_task is not None:
             cleanup_task.cancel()
             try:

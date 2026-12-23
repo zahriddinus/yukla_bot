@@ -279,5 +279,9 @@
   "an_x_col_error": "Xato",
   "cmd_start": "🏠 Botni ishga tushirish",
   "cmd_admin": "👑 Admin panel",
-  "cmd_user": "🔍 Foydalanuvchini qidirish"
+  "cmd_user": "🔍 Foydalanuvchini qidirish",
+  "backup_in_progress": "🗄 Zaxira nusxa tayyorlanmoqda...",
+  "backup_failed": "❌ Zaxira nusxa olishda xato. Server logini tekshiring.",
+  "backup_unavailable": "ℹ️ Zaxira faqat SQLite bazasi uchun ishlaydi.",
+  "cmd_backup": "🗄 Bazaning zaxira nusxasi"
 }

@@ -83,6 +83,33 @@ async def cmd_stats(message: Message, _: Callable[..., str]) -> None:
     await message.answer(await _stats_text(_))
 
 
+@router.message(Command("backup"))
+async def cmd_backup(message: Message, _: Callable[..., str]) -> None:
+    """Send a fresh database backup right now (owner only)."""
+    uid = user_id_of(message)
+    if uid == 0:
+        return
+    if not is_admin(uid):
+        await message.answer(_("admin_only"))
+        return
+    from services.backup import send_backup  # local: keeps import graph flat
+
+    status = await message.answer(_("backup_in_progress"))
+    try:
+        result = await send_backup(message.bot, chat_id=uid)
+    except Exception:  # noqa: BLE001 - report instead of crashing the handler
+        logger.exception("Manual backup failed")
+        await status.edit_text(_("backup_failed"))
+        return
+    if result is None:
+        await status.edit_text(_("backup_unavailable"))
+        return
+    try:
+        await status.delete()
+    except Exception:  # noqa: BLE001 - cosmetic
+        pass
+
+
 @router.message(Command("cancel"))
 async def cmd_cancel(message: Message, state: FSMContext, _: Callable[..., str]) -> None:
     """Cancel the current admin action (broadcast / ban)."""

@@ -279,5 +279,9 @@
   "an_x_col_error": "Error",
   "cmd_start": "🏠 Start the bot",
   "cmd_admin": "👑 Admin panel",
-  "cmd_user": "🔍 Find a user"
+  "cmd_user": "🔍 Find a user",
+  "backup_in_progress": "🗄 Creating a backup...",
+  "backup_failed": "❌ Backup failed. Check the server log.",
+  "backup_unavailable": "ℹ️ Backups work only with a SQLite database.",
+  "cmd_backup": "🗄 Database backup"
 }
