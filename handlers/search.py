@@ -48,6 +48,7 @@ from services import fast_stream
 from services.downloader import DownloadError
 from services.signature import branded
 from services.task_manager import check_rate_limit, spawn, user_download_gate
+from services.search_rank import MAX_SECONDS, rank_results
 from services.youtube_search import search_via_api
 from utils.telegram import (
     safe_delete,
@@ -105,7 +106,11 @@ def _store_audio_cache(url: str, entry: dict[str, Any]) -> None:
     _audio_cache[url] = entry
 
 RESULTS_PER_PAGE = 10
-TOTAL_RESULTS = 8           # faster initial search (still one page)
+# One YouTube API search costs the same 100 quota units for 8 or 50 results,
+# so always fetch FETCH_RESULTS, rank them once, cache the whole list and
+# hand every caller the slice it asked for.
+FETCH_RESULTS = 30
+TOTAL_RESULTS = 30          # text search: up to 3 pages of 10
 CACHE_MAX_TOKENS = 50       # keep at most this many active searches in memory
 
 # Query-level search cache: typing the same query again within the TTL
@@ -170,8 +175,8 @@ def _search_sync(query: str, limit: int = TOTAL_RESULTS) -> list[dict[str, Any]]
         if not video_id:
             continue
         duration = entry.get("duration") or 0
-        # Skip very long videos (likely full albums / mixes)
-        if duration and duration > 3600:
+        # Albums are kept (people download them once); 10-hour loops are not.
+        if duration and duration > MAX_SECONDS:
             continue
         results.append(
             {
@@ -185,8 +190,11 @@ def _search_sync(query: str, limit: int = TOTAL_RESULTS) -> list[dict[str, Any]]
 
 
 def _fmt_duration(seconds: float) -> str:
-    """Convert seconds to mm:ss."""
+    """Convert seconds to m:ss, or h:mm:ss from one hour up."""
     seconds = int(seconds or 0)
+    hours, rest = divmod(seconds, 3600)
+    if hours:
+        return f"{hours}:{rest // 60:02d}:{rest % 60:02d}"
     return f"{seconds // 60}:{seconds % 60:02d}"
 
 
@@ -213,7 +221,8 @@ def _build_text(
         if len(title) > 55:
             title = title[:52] + "..."
         duration = _fmt_duration(item["duration"])
-        lines.append(f"<b>{i}.</b> {title}  <b>{duration}</b>")
+        mark = "💿 " if item.get("is_album") else ""
+        lines.append(f"<b>{i}.</b> {mark}{title}  <b>{duration}</b>")
 
     return "\n".join(lines)
 
@@ -303,12 +312,12 @@ async def search_songs(query: str, limit: int = TOTAL_RESULTS) -> list[dict[str,
     """
     cached_results = _search_cached(query)
     if cached_results:
-        return cached_results
+        return cached_results[:limit]
 
     results: list[dict[str, Any]] = []
     if settings.youtube_api_key:
         try:
-            results = await search_via_api(query, limit, settings.youtube_api_key)
+            results = await search_via_api(query, FETCH_RESULTS, settings.youtube_api_key)
         except Exception as exc:  # noqa: BLE001 - fall back to yt-dlp
             logger.debug("API search failed, falling back to yt-dlp: %s", exc)
 
@@ -320,12 +329,13 @@ async def search_songs(query: str, limit: int = TOTAL_RESULTS) -> list[dict[str,
             _logged_no_api_key = True
             logger.info("YOUTUBE_API_KEY not set — using yt-dlp search fallback (3-8 s)")
         try:
-            results = await asyncio.to_thread(_search_sync, query, limit)
+            results = await asyncio.to_thread(_search_sync, query, FETCH_RESULTS)
         except Exception as exc:
             logger.exception("Search failed for %r", query)
             raise SearchFailed(str(exc)) from exc
+    results = rank_results(query, results)
     _store_search(query, results)
-    return results
+    return results[:limit]
 
 
 async def show_results(

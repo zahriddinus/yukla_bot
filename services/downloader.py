@@ -370,12 +370,18 @@ class Downloader:
         opts.update(
             {
                 # Prefer a tiny m4a first (64 kbps — ~half the size of 128,
-                # still fine for music), then 96 kbps m4a, then any m4a,
-                # then anything. Telegram plays m4a natively.
+                # still fine for music), then 96 kbps m4a, then any m4a that
+                # fits Telegram's 50 MB, then ANY audio that fits (a 1-hour
+                # album is ~58 MB as 128 kbps m4a but ~22 MB as YouTube's
+                # 50 kbps opus), then anything. Telegram plays m4a natively.
                 "format": (
                     "bestaudio[abr<=64][ext=m4a]/"
                     "bestaudio[abr<=96][ext=m4a]/"
-                    "bestaudio[ext=m4a]/"
+                    "bestaudio[ext=m4a][filesize<49M]/"
+                    "bestaudio[ext=m4a][filesize_approx<49M]/"
+                    "bestaudio[filesize<49M]/"
+                    "bestaudio[filesize_approx<49M]/"
+                    "worstaudio/"
                     "bestaudio/best"
                 ),
                 "outtmpl": str(self._out_dir / f"{unique_name}.%(ext)s"),
@@ -653,6 +659,39 @@ class Downloader:
     # ------------------------------------------------------------------ #
     # Public API
     # ------------------------------------------------------------------ #
+    @staticmethod
+    async def _to_m4a(source: Path, duration: float) -> Optional[Path]:
+        """
+        Re-encode an opus/webm audio file to AAC .m4a that fits Telegram.
+
+        64 kbps (fine for music) unless the duration needs less to stay under
+        the size limit: a 2-hour album gets ~48 kbps. None on failure (the
+        caller then keeps the original file).
+        """
+        kbps = 64
+        if duration > 0:
+            budget = settings.max_file_size_bytes * 0.92 * 8 / duration / 1000
+            kbps = max(32, min(64, int(budget)))
+        dest = source.with_suffix(".m4a")
+        started = time.monotonic()
+        try:
+            code, _out, err = await audio_utils.run_ffmpeg(
+                ["ffmpeg", "-y", "-i", str(source), "-vn", "-c:a", "aac",
+                 "-b:a", f"{kbps}k", "-movflags", "+faststart", str(dest)],
+                timeout=900,
+            )
+        except Exception as exc:  # noqa: BLE001 - timeout / ffmpeg missing
+            logger.warning("m4a conversion failed for %s: %s", source.name, exc)
+            dest.unlink(missing_ok=True)
+            return None
+        if code != 0 or not dest.exists() or dest.stat().st_size == 0:
+            logger.warning("m4a conversion failed for %s: %s", source.name, err[-300:])
+            dest.unlink(missing_ok=True)
+            return None
+        logger.info("Converted %s -> m4a %d kbps (%.0f s audio) in %.1fs",
+                    source.name, kbps, duration, time.monotonic() - started)
+        return dest
+
     async def detect_kind(self, url: str) -> str:
         """
         Decide whether the URL carries a video, an image gallery or audio.
@@ -1165,6 +1204,14 @@ class Downloader:
                 ]
                 if audio_like:
                     files = audio_like
+            # Telegram's audio player takes MP3 / M4A; a .webm / .opus file
+            # (what fits 50 MB for a long album) would arrive as a plain
+            # document. Re-encode it to AAC sized to fit the limit.
+            if files[0].suffix.lower() in {".webm", ".opus", ".ogg"}:
+                converted = await self._to_m4a(files[0], float(info.get("duration") or 0.0))
+                if converted is not None:
+                    await audio_utils.remove_file(files[0])
+                    files[0] = converted
 
         main = files[0]
         # Verify size limit (Telegram rejects bigger files)

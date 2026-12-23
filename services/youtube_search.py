@@ -52,7 +52,7 @@ async def search_via_api(
                     "part": "snippet",
                     "q": query,
                     "type": "video",
-                    "maxResults": limit,
+                    "maxResults": max(1, min(limit, 50)),  # same 100-unit cost up to 50
                     "key": api_key,
                     "safeSearch": "none",
                 },
@@ -100,8 +100,7 @@ async def search_via_api(
             continue
         sn = it.get("snippet", {})
         dur = durations.get(vid, 0)
-        if dur and dur > 3600:
-            continue  # skip full albums / mixes
+        # Albums / mixes are kept; services.search_rank drops only > 2 h.
         results.append(
             {
                 # The Data API returns HTML-escaped text ("Ulug&#39;bek").
