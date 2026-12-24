@@ -217,9 +217,17 @@ def _build_text(
 
     lines: list[str] = [f"🔍 <b>{_escape_html(query)}</b>", ""]
     for i, item in enumerate(page_items, start=start + 1):
-        title = _escape_html(item["title"])
-        if len(title) > 55:
-            title = title[:52] + "..."
+        raw = " ".join(str(item["title"]).split())   # collapse runs of spaces
+        hint = item.get("artist_hint") or ""
+        if hint:                                  # "Onajon · Shohruhxon"
+            hint = hint[:25]
+            room = max(20, 55 - len(hint) - 3)
+            if len(raw) > room:
+                raw = raw[:room - 3] + "..."
+            raw = f"{raw} · {hint}"
+        elif len(raw) > 55:
+            raw = raw[:52] + "..."
+        title = _escape_html(raw)
         duration = _fmt_duration(item["duration"])
         mark = "💿 " if item.get("is_album") else ""
         lines.append(f"<b>{i}.</b> {mark}{title}  <b>{duration}</b>")
