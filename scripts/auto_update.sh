@@ -33,6 +33,10 @@ main() {
     log() { echo "[auto-update] $*"; }
 
     cd "$APP_DIR"
+    # Shared with update_ytdlp.sh: never two restarts at once. Busy -> try
+    # again next minute.
+    exec 9>"$STATE_DIR/update.lock"
+    flock -n 9 || return 0
     git_ fetch -q origin "$BRANCH"
     local old new
     old="$(git_ rev-parse HEAD)"
