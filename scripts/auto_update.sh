@@ -95,7 +95,7 @@ main() {
     fi
 
     # Docs / helper scripts / tests only -> the running bot is unaffected.
-    if ! echo "$changed" | grep -qvE '(\.md$|^scripts/|^tests/|^\.github/|^\.gitignore$|^\.gitattributes$|^\.dockerignore$|^Dockerfile$)'; then
+    if [[ -z "$changed" ]] || ! echo "$changed" | grep -qvE '(\.md$|^scripts/|^tests/|^\.github/|^\.gitignore$|^\.gitattributes$|^\.dockerignore$|^Dockerfile$)'; then
         log "only docs/scripts changed -> no restart"
         return 0
     fi
