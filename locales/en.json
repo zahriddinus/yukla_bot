@@ -302,5 +302,9 @@
   "report_yt_ok": "✅ working (checked {hours} h ago)",
   "report_yt_bad": "⚠️ problem (see the separate message)",
   "report_yt_unknown": "❔ not checked yet",
-  "cmd_report": "📊 Daily report"
+  "cmd_report": "📊 Daily report",
+  "quality_best": "⭐ Best",
+  "quality_picked": "🎬 {quality} — downloading...",
+  "formats_hint_youtube": "Pick a quality or get the audio 👇",
+  "quality_downgraded": "ℹ️ The video is long: at {wanted} it doesn't fit Telegram's 50 MB limit, so it was sent at {got}p."
 }

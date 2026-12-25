@@ -302,5 +302,9 @@
   "report_yt_ok": "✅ работает (проверено {hours} ч назад)",
   "report_yt_bad": "⚠️ есть проблема (см. отдельное сообщение)",
   "report_yt_unknown": "❔ ещё не проверялся",
-  "cmd_report": "📊 Ежедневный отчёт"
+  "cmd_report": "📊 Ежедневный отчёт",
+  "quality_best": "⭐ Лучшее",
+  "quality_picked": "🎬 {quality} — загружаю...",
+  "formats_hint_youtube": "Выберите качество или скачайте аудио 👇",
+  "quality_downgraded": "ℹ️ Видео длинное: в {wanted} оно не помещается в лимит Telegram 50 МБ, поэтому отправлено в {got}p."
 }

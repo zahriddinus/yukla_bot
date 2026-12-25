@@ -188,6 +188,89 @@ _FORMAT_UNDER_50MB = (
 )
 
 
+# User-picked YouTube quality ("240" ... "720", "best"): the highest quality
+# AT OR BELOW the choice whose video + audio TOGETHER fit Telegram's limit.
+# yt-dlp's text selectors cannot add two sizes (a 25-min video's audio alone
+# is ~25 MB), so this is a small selector function (yt-dlp accepts a callable
+# as "format"). H.264 only: plays on every phone and merges into mp4.
+VIDEO_QUALITIES = ("240", "360", "480", "720", "best")
+_BEST_HEIGHT = 1080
+_QUALITY_BUDGET = 48 * 1024 * 1024        # under the 49 MiB max_filesize
+
+
+def _fmt_size(fmt: dict[str, Any], duration: float) -> Optional[float]:
+    size = fmt.get("filesize") or fmt.get("filesize_approx")
+    if size:
+        return float(size)
+    tbr = fmt.get("tbr")
+    return float(tbr) * 125 * duration if tbr and duration else None
+
+
+def quality_format(quality: Optional[str]) -> Optional[Any]:
+    """yt-dlp format selector (callable) for a user-picked quality; None = default."""
+    if quality not in VIDEO_QUALITIES:
+        return None
+    max_height = _BEST_HEIGHT if quality == "best" else int(quality)
+
+    def select(ctx: dict[str, Any]) -> Any:
+        formats = [f for f in ctx.get("formats") or [] if f.get("url") or f.get("fragments")]
+        duration = max((float(f.get("duration") or 0) for f in formats), default=0.0)
+
+        def is_video_only(f: dict[str, Any]) -> bool:
+            return f.get("acodec") == "none" and f.get("vcodec") not in (None, "none")
+
+        audios = [f for f in formats if f.get("vcodec") == "none"
+                  and f.get("acodec") not in (None, "none") and f.get("ext") == "m4a"]
+        audios.sort(key=lambda f: float(f.get("abr") or f.get("tbr") or 0), reverse=True)
+        videos = [f for f in formats if is_video_only(f)
+                  and str(f.get("vcodec", "")).startswith("avc1")
+                  and 0 < int(f.get("height") or 0) <= max_height]
+        videos.sort(key=lambda f: (int(f.get("height") or 0), float(f.get("tbr") or 0)),
+                    reverse=True)
+        muxed = [f for f in formats if f.get("vcodec") not in (None, "none")
+                 and f.get("acodec") not in (None, "none") and f.get("ext") == "mp4"
+                 and 0 < int(f.get("height") or 0) <= max_height]
+
+        def merged(v: dict[str, Any], a: dict[str, Any]) -> dict[str, Any]:
+            return {
+                "format_id": f"{v['format_id']}+{a['format_id']}",
+                "ext": "mp4",
+                "requested_formats": [v, a],
+                "protocol": f"{v.get('protocol')}+{a.get('protocol')}",
+                # What yt-dlp's own merge would copy over (result height etc.).
+                "height": v.get("height"), "width": v.get("width"), "fps": v.get("fps"),
+                "vcodec": v.get("vcodec"), "acodec": a.get("acodec"),
+                "dynamic_range": v.get("dynamic_range"),
+            }
+
+        # (height, candidate) pairs that fit, best first.
+        fits: list[tuple[int, float, dict[str, Any]]] = []
+        for v in videos:
+            vs = _fmt_size(v, duration)
+            for a in audios:                      # best audio that still fits
+                as_ = _fmt_size(a, duration)
+                if vs is not None and as_ is not None and vs + as_ <= _QUALITY_BUDGET:
+                    fits.append((int(v["height"]), vs + as_, merged(v, a)))
+                    break
+        for m in muxed:
+            ms = _fmt_size(m, duration)
+            if ms is not None and ms <= _QUALITY_BUDGET:
+                fits.append((int(m["height"]), ms, m))
+        if fits:
+            fits.sort(key=lambda t: (t[0], t[1]), reverse=True)
+            yield fits[0][2]
+            return
+        # Nothing fits: smallest pair (the size limit then reports "too big").
+        if videos and audios:
+            v = min(videos, key=lambda f: _fmt_size(f, duration) or float("inf"))
+            a = min(audios, key=lambda f: _fmt_size(f, duration) or float("inf"))
+            yield merged(v, a)
+        elif muxed:
+            yield min(muxed, key=lambda f: _fmt_size(f, duration) or float("inf"))
+
+    return select
+
+
 def detect_platform(url: str) -> str:
     """
     Detect which platform a URL belongs to.
@@ -231,6 +314,8 @@ class DownloadResult:
     # True when the platform could only provide a watermarked version
     # (used to notify the user with a localized fallback message).
     watermarked: bool = False
+    # Delivered video height (0 = unknown / not a video).
+    height: int = 0
 
 
 class Downloader:
@@ -326,7 +411,9 @@ class Downloader:
         if platform == "youtube" and settings.youtube_proxy:
             opts["proxy"] = settings.youtube_proxy
 
-    def _video_opts(self, unique_name: str, platform: str = "") -> dict[str, Any]:
+    def _video_opts(
+        self, unique_name: str, platform: str = "", quality: Optional[str] = None
+    ) -> dict[str, Any]:
         """
         Options for merging best video + best audio into MP4.
 
@@ -340,6 +427,9 @@ class Downloader:
         """
         opts = self._base_opts()
         fmt = _FORMAT_NO_WATERMARK if platform in WATERMARK_PLATFORMS else _FORMAT_UNDER_50MB
+        selector = quality_format(quality) if platform == "youtube" else None
+        if selector is not None:
+            fmt = selector
         opts.update(
             {
                 "format": fmt,
@@ -585,7 +675,10 @@ class Downloader:
 
         fmt = opts.get("format")
         ydl.params["format"] = fmt
-        ydl.format_selector = ydl.build_format_selector(fmt) if fmt else None
+        if callable(fmt):                         # quality_format() selector
+            ydl.format_selector = fmt
+        else:
+            ydl.format_selector = ydl.build_format_selector(fmt) if fmt else None
         ydl.params["outtmpl"] = {"default": opts["outtmpl"]}
         for key in ("merge_output_format", "writethumbnail", "noplaylist"):
             ydl.params[key] = opts.get(key)
@@ -998,6 +1091,7 @@ class Downloader:
         as_audio: bool = False,
         unique_name: Optional[str] = None,
         friendly_name: Optional[str] = None,
+        quality: Optional[str] = None,
     ) -> DownloadResult:
         """
         Download media from a URL.
@@ -1062,9 +1156,10 @@ class Downloader:
                 elif kind == "image":
                     opts = self._image_opts(name, platform)
                 else:
-                    opts = self._video_opts(name, platform)
+                    opts = self._video_opts(name, platform, quality)
 
-                logger.info("Downloading %s (%s) as %s", url, platform, kind)
+                logger.info("Downloading %s (%s) as %s%s", url, platform, kind,
+                            f" [{quality}]" if quality and kind == "video" else "")
                 if platform == "youtube":
                     # Reuses the background extraction started by `prefetch`.
                     info = await self._run_with_prefetch(url, opts)
@@ -1261,6 +1356,7 @@ class Downloader:
             webpage_url=str(info.get("webpage_url") or ""),
             performer=performer,
             extra_files=[f for f in files if f != main],
+            height=int(info.get("height") or 0) if content_type == "video" else 0,
         )
 
     @staticmethod

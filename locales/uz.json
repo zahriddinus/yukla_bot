@@ -302,5 +302,9 @@
   "report_yt_ok": "✅ ishlayapti ({hours} soat oldin tekshirildi)",
   "report_yt_bad": "⚠️ muammo bor (alohida xabarni qarang)",
   "report_yt_unknown": "❔ hali tekshirilmagan",
-  "cmd_report": "📊 Kunlik hisobot"
+  "cmd_report": "📊 Kunlik hisobot",
+  "quality_best": "⭐ Eng yaxshi",
+  "quality_picked": "🎬 {quality} — yuklanmoqda...",
+  "formats_hint_youtube": "Sifatni tanlang yoki audiosini oling 👇",
+  "quality_downgraded": "ℹ️ Video uzun bo'lgani uchun {wanted} da Telegram'ning 50 MB chegarasiga sig'madi, shuning uchun {got}p da yuborildi."
 }

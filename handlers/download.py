@@ -44,6 +44,7 @@ from keyboards.main_menu import add_to_group_keyboard
 from services.cache import cache_pop, cache_set
 from services.cleanup import FileLease
 from services.downloader import (
+    VIDEO_QUALITIES,
     DownloadError,
     DownloadResult,
     Downloader,
@@ -499,6 +500,19 @@ async def _choice_keyboard(
     url: str, title: str, _: Callable[..., str], platform: str = "youtube"
 ) -> InlineKeyboardMarkup:
     token = await _set_choice(url, title, platform)
+    if platform == "youtube":
+        # Quality picker: each button = the best quality at or below it that
+        # fits Telegram's 50 MB (services.downloader.quality_format).
+        def q(label: str, quality: str) -> InlineKeyboardButton:
+            return InlineKeyboardButton(text=label, callback_data=f"ytq:{quality}:{token}")
+
+        return InlineKeyboardMarkup(
+            inline_keyboard=[
+                [q("🎬 240p", "240"), q("🎬 360p", "360"), q("🎬 480p", "480")],
+                [q("🎬 720p", "720"), q(_("quality_best"), "best")],
+                [InlineKeyboardButton(text="🎧 Audio", callback_data=f"yta:{token}")],
+            ]
+        )
     return InlineKeyboardMarkup(
         inline_keyboard=[
             [
@@ -523,6 +537,7 @@ def _schedule_download(
     status: Message,
     title_hint: Optional[str] = None,
     user_id: Optional[int] = None,
+    quality: Optional[str] = None,
 ) -> None:
     # Callback flows pass the clicking user explicitly: `message` is then the
     # bot's own message and its from_user is the BOT, not the user.
@@ -537,7 +552,7 @@ def _schedule_download(
         _download_background(
             message, _, url, platform,
             as_audio=as_audio, status=status,
-            title_hint=title_hint, user_id=user_id,
+            title_hint=title_hint, user_id=user_id, quality=quality,
         )
     )
 
@@ -557,12 +572,13 @@ async def _download_background(
     status: Message,
     title_hint: Optional[str],
     user_id: int,
+    quality: Optional[str] = None,
 ) -> None:
     try:
         async with user_download_gate(user_id):
             await _perform_download(
                 message, _, url, platform, as_audio, status, title_hint,
-                user_id=user_id,
+                user_id=user_id, quality=quality,
             )
     except TelegramForbiddenError:
         logger.info("Background task aborted: user %s blocked the bot", user_id)
@@ -746,7 +762,7 @@ async def _send_choice_preview(
     text = f"<b>{header}</b>\n"
     if subtitle:
         text += f"{html.escape(subtitle)}\n"
-    text += _("formats_hint")
+    text += _("formats_hint_youtube" if platform == "youtube" else "formats_hint")
 
     choice_markup = await _choice_keyboard(url, title, _, platform)
     for thumb_url in thumbnails:
@@ -1212,6 +1228,13 @@ async def _perform_bulk_item(
     if result.watermarked:
         await safe_send(message, _("snapchat_watermark_fallback"))
 
+    # A long video only fits 50 MB at a lower quality than picked: say so.
+    if quality and result.height:
+        wanted = 720 if quality == "best" else int(quality)
+        if result.height < wanted and sent_msg:
+            label = _("quality_best") if quality == "best" else f"{quality}p"
+            await safe_send(message, _("quality_downgraded", wanted=label, got=result.height))
+
     if sent_msg:
         file_id = None
         if sent_msg.video:
@@ -1226,7 +1249,8 @@ async def _perform_bulk_item(
             try:
                 async with AsyncSessionLocal() as session:
                     await crud.save_cached_media(
-                        session, url, platform, result.content_type,
+                        session, url, platform,
+                        cache_type if result.content_type == "video" else result.content_type,
                         file_id, result.filesize, result.title,
                     )
             except Exception:
@@ -1265,6 +1289,34 @@ async def handle_youtube_choice(callback: CallbackQuery, _: Callable[..., str]) 
         callback.message, _, url, platform, as_audio=as_audio,
         status=status, title_hint=title_hint,
         user_id=user_id_of_callback(callback),
+    )
+
+
+@router.callback_query(F.data.startswith("ytq:"))
+async def handle_youtube_quality(callback: CallbackQuery, _: Callable[..., str]) -> None:
+    """A quality button under a YouTube preview: download the video at it."""
+    try:
+        _prefix, quality, token = (callback.data or "").split(":", 2)
+    except ValueError:
+        await callback.answer()
+        return
+    if quality not in VIDEO_QUALITIES or callback.message is None:
+        await callback.answer()
+        return
+    entry = await _pop_choice(token)
+    if not entry:
+        await callback.answer(_("link_expired"), show_alert=True)
+        return
+    label = _("quality_best") if quality == "best" else f"{quality}p"
+    await callback.answer(_("quality_picked", quality=label))
+
+    url, title_hint, platform = entry
+    await safe_edit_reply_markup(callback.message, reply_markup=None)
+    status = await send_processing_message(callback.message)
+    _schedule_download(
+        callback.message, _, url, platform, as_audio=False,
+        status=status, title_hint=title_hint,
+        user_id=user_id_of_callback(callback), quality=quality,
     )
 
 
@@ -1423,16 +1475,22 @@ async def _perform_download(
     title_hint: Optional[str] = None,
     *,
     user_id: Optional[int] = None,
+    quality: Optional[str] = None,
 ) -> None:
     download_id: Optional[int] = None
     media_type = "audio" if as_audio else "video"
+    if as_audio or quality not in VIDEO_QUALITIES:
+        quality = None
+    # Each picked quality is its own cached file ("video_720"); the plain
+    # "video" entry stays the default (no picker / other platforms).
+    cache_type = f"video_{quality}" if quality else media_type
     user_id = user_id or _user_id_from(message)
     # Id for the "🎧 Audio / 🎬 Video" switch button under the result.
     ref_id = await _link_ref(url, platform, title_hint)
 
     try:
         async with AsyncSessionLocal() as session:
-            cached = await crud.get_cached_media(session, url, media_type)
+            cached = await crud.get_cached_media(session, url, cache_type)
             if cached:
                 logger.info("Found cached media for %s", url)
                 await safe_delete(status)
@@ -1497,6 +1555,7 @@ async def _perform_download(
         result: DownloadResult = await asyncio.wait_for(
             downloader.download(
                 url, platform=platform, as_audio=as_audio, friendly_name=friendly,
+                quality=quality,
             ),
             timeout=_DOWNLOAD_TIMEOUT,
         )
