@@ -83,6 +83,29 @@ async def cmd_stats(message: Message, _: Callable[..., str]) -> None:
     await message.answer(await _stats_text(_))
 
 
+@router.message(Command("report"))
+async def cmd_report(message: Message, _: Callable[..., str]) -> None:
+    """Send the daily report now: /report = yesterday, /report today = today so far."""
+    uid = user_id_of(message)
+    if uid == 0:
+        return
+    if not is_admin(uid):
+        await message.answer(_("admin_only"))
+        return
+    from datetime import datetime, timedelta
+
+    from services.daily_report import TASHKENT, send_report  # local: flat import graph
+
+    arg = (message.text or "").split(maxsplit=1)[1:]
+    now = datetime.now(TASHKENT)
+    day = now if arg and arg[0].lower() in ("today", "bugun", "сегодня") else now - timedelta(days=1)
+    try:
+        await send_report(message.bot, chat_id=uid, day=day)
+    except Exception:  # noqa: BLE001 - report instead of crashing the handler
+        logger.exception("Manual report failed")
+        await message.answer(_("error_generic"))
+
+
 @router.message(Command("backup"))
 async def cmd_backup(message: Message, _: Callable[..., str]) -> None:
     """Send a fresh database backup right now (owner only)."""

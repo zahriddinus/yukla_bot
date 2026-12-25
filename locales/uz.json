@@ -292,5 +292,15 @@
   "health_yt_probe_failed": "⚠️ YouTube tekshiruvi muvaffaqiyatsiz tugadi (cookie bilan bog'liq emas).\n\nSabab yt-dlp eskirgani yoki tarmoq muammosi bo'lishi mumkin.\n\nXato: {error}",
   "health_yt_recovered": "✅ YouTube yana normal ishlayapti.",
   "health_cookies_expiring": "⏳ YouTube cookie'lari {days} kundan keyin eskiradi.\n\nOldindan yangilab qo'ying: inkognito oynada YouTube'ga kirib, cookies.txt ni qayta eksport qiling.",
-  "health_cookies_nologin": "⚠️ cookies.txt da YouTube'ga kirilgan sessiya yo'q. YouTube yuklashlari \"Sign in\" xatosi bilan to'xtashi mumkin."
+  "health_cookies_nologin": "⚠️ cookies.txt da YouTube'ga kirilgan sessiya yo'q. YouTube yuklashlari \"Sign in\" xatosi bilan to'xtashi mumkin.",
+  "report_title": "📊 Kunlik hisobot — {day}",
+  "report_users": "👥 Foydalanuvchilar: {total} (yangi: +{new})\n   Faol: {active} · botni bloklaganlar: {blocked}",
+  "report_downloads": "📥 Yuklashlar: {total}{trend}\n   ✅ {done} · ❌ {failed} · muvaffaqiyat {rate}%\n   🎵 audio {audio} · 🎬 video {video}",
+  "report_errors": "   Ko'p uchragan xatolar:",
+  "report_recognized": "🎧 Shazam: {count} ta qo'shiq aniqlandi",
+  "report_system": "🖥 Server\n   YouTube: {youtube}\n   yt-dlp: {ytdlp} · cookie: {cookies} kun qoldi\n   RAM bo'sh: {ram} (bot: {bot_ram}) · disk bo'sh: {disk}",
+  "report_yt_ok": "✅ ishlayapti ({hours} soat oldin tekshirildi)",
+  "report_yt_bad": "⚠️ muammo bor (alohida xabarni qarang)",
+  "report_yt_unknown": "❔ hali tekshirilmagan",
+  "cmd_report": "📊 Kunlik hisobot"
 }

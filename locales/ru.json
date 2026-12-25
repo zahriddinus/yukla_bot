@@ -292,5 +292,15 @@
   "health_yt_probe_failed": "⚠️ Проверка YouTube не прошла (не из-за cookies).\n\nВозможно, устарел yt-dlp или проблема с сетью.\n\nОшибка: {error}",
   "health_yt_recovered": "✅ YouTube снова работает нормально.",
   "health_cookies_expiring": "⏳ Cookies YouTube истекут через {days} дн.\n\nОбновите заранее: войдите в YouTube в режиме инкогнито и заново экспортируйте cookies.txt.",
-  "health_cookies_nologin": "⚠️ В cookies.txt нет сессии входа в YouTube. Загрузки могут остановиться с ошибкой «Sign in»."
+  "health_cookies_nologin": "⚠️ В cookies.txt нет сессии входа в YouTube. Загрузки могут остановиться с ошибкой «Sign in».",
+  "report_title": "📊 Ежедневный отчёт — {day}",
+  "report_users": "👥 Пользователи: {total} (новых: +{new})\n   Активных: {active} · заблокировали бота: {blocked}",
+  "report_downloads": "📥 Загрузки: {total}{trend}\n   ✅ {done} · ❌ {failed} · успешно {rate}%\n   🎵 аудио {audio} · 🎬 видео {video}",
+  "report_errors": "   Частые ошибки:",
+  "report_recognized": "🎧 Shazam: распознано песен: {count}",
+  "report_system": "🖥 Сервер\n   YouTube: {youtube}\n   yt-dlp: {ytdlp} · cookies: осталось {cookies} дн.\n   RAM свободно: {ram} (бот: {bot_ram}) · диск свободно: {disk}",
+  "report_yt_ok": "✅ работает (проверено {hours} ч назад)",
+  "report_yt_bad": "⚠️ есть проблема (см. отдельное сообщение)",
+  "report_yt_unknown": "❔ ещё не проверялся",
+  "cmd_report": "📊 Ежедневный отчёт"
 }

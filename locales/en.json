@@ -292,5 +292,15 @@
   "health_yt_probe_failed": "⚠️ YouTube check failed (not a cookie problem).\n\nyt-dlp may be outdated, or there is a network problem.\n\nError: {error}",
   "health_yt_recovered": "✅ YouTube works normally again.",
   "health_cookies_expiring": "⏳ YouTube cookies expire in {days} days.\n\nRefresh them in advance: sign in to YouTube in an incognito window and export cookies.txt again.",
-  "health_cookies_nologin": "⚠️ cookies.txt holds no signed-in YouTube session. YouTube downloads may stop with a \"Sign in\" error."
+  "health_cookies_nologin": "⚠️ cookies.txt holds no signed-in YouTube session. YouTube downloads may stop with a \"Sign in\" error.",
+  "report_title": "📊 Daily report — {day}",
+  "report_users": "👥 Users: {total} (new: +{new})\n   Active: {active} · blocked the bot: {blocked}",
+  "report_downloads": "📥 Downloads: {total}{trend}\n   ✅ {done} · ❌ {failed} · success {rate}%\n   🎵 audio {audio} · 🎬 video {video}",
+  "report_errors": "   Most common errors:",
+  "report_recognized": "🎧 Shazam: {count} songs recognized",
+  "report_system": "🖥 Server\n   YouTube: {youtube}\n   yt-dlp: {ytdlp} · cookies: {cookies} days left\n   RAM free: {ram} (bot: {bot_ram}) · disk free: {disk}",
+  "report_yt_ok": "✅ working (checked {hours} h ago)",
+  "report_yt_bad": "⚠️ problem (see the separate message)",
+  "report_yt_unknown": "❔ not checked yet",
+  "cmd_report": "📊 Daily report"
 }

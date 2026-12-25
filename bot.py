@@ -32,6 +32,7 @@ from services.cleanup import cleanup_worker
 from services.weekly import weekly_chart_worker
 from services.backup import backup_worker
 from services.health import health_worker
+from services.daily_report import report_worker
 from services.warmup import warmup
 from utils.logger import setup_logging
 from utils.telegram import IgnoreStaleCallbackAnswer
@@ -79,6 +80,7 @@ async def _set_commands(bot: Bot) -> None:
             BotCommand(command="admin", description=_command_description(code, "cmd_admin")),
             BotCommand(command="user", description=_command_description(code, "cmd_user")),
             BotCommand(command="backup", description=_command_description(code, "cmd_backup")),
+            BotCommand(command="report", description=_command_description(code, "cmd_report")),
         ]
         try:
             await bot.set_my_commands(
@@ -253,6 +255,7 @@ async def main() -> None:
     weekly_task: asyncio.Task | None = None
     backup_task: asyncio.Task | None = None
     health_task: asyncio.Task | None = None
+    report_task: asyncio.Task | None = None
     try:
         await on_startup(bot)
 
@@ -271,6 +274,9 @@ async def main() -> None:
         # 7a-4. Health watch: YouTube cookies / sign-in wall -> admin alert.
         health_task = asyncio.create_task(health_worker(bot))
 
+        # 7a-5. Daily report to the admin (09:00 Tashkent).
+        report_task = asyncio.create_task(report_worker(bot))
+
         # 7b. Start polling
         logger.info("Starting polling...")
         await dp.start_polling(
@@ -279,7 +285,7 @@ async def main() -> None:
         )
     finally:
         # Stop the background workers gracefully
-        for task in (weekly_task, backup_task, health_task):
+        for task in (weekly_task, backup_task, health_task, report_task):
             if task is not None:
                 task.cancel()
                 try:
