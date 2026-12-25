@@ -287,5 +287,10 @@
   "shazam_file_too_big": "📦 The file is over 20 MB, so Telegram won't hand it to the bot. To find the song, send the video's link instead (Instagram, TikTok, YouTube...).",
   "shazam_busy": "⏳ Shazam is busy right now. Please try again in a minute.",
   "voice_searching": "🎤 “{text}” — searching...",
-  "voice_not_understood": "🎤 Couldn’t recognize a song or any words in this voice message.\n\nSay the song or artist name more clearly, or type it."
+  "voice_not_understood": "🎤 Couldn’t recognize a song or any words in this voice message.\n\nSay the song or artist name more clearly, or type it.",
+  "health_yt_signin": "⚠️ YouTube cookies stopped working.\n\nYouTube blocks the bot (\"Sign in to confirm you're not a bot\"); YouTube downloads are failing.\n\nFix: sign in to YouTube in an incognito window, export cookies.txt again and give it to Claude.\n\nError: {error}",
+  "health_yt_probe_failed": "⚠️ YouTube check failed (not a cookie problem).\n\nyt-dlp may be outdated, or there is a network problem.\n\nError: {error}",
+  "health_yt_recovered": "✅ YouTube works normally again.",
+  "health_cookies_expiring": "⏳ YouTube cookies expire in {days} days.\n\nRefresh them in advance: sign in to YouTube in an incognito window and export cookies.txt again.",
+  "health_cookies_nologin": "⚠️ cookies.txt holds no signed-in YouTube session. YouTube downloads may stop with a \"Sign in\" error."
 }

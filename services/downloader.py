@@ -36,6 +36,7 @@ import yt_dlp
 from yt_dlp.networking.impersonate import ImpersonateTarget
 
 from config import settings
+from services import health
 from services import audio_utils
 from services.tiktok_fallback import is_network_error
 from utils.url_utils import extract_youtube_video_id
@@ -1074,6 +1075,8 @@ class Downloader:
             except yt_dlp.utils.DownloadError as exc:
                 logger.warning("yt-dlp error for %s: %s", url, exc)
                 text = str(exc).lower()
+                if platform == "youtube":
+                    health.note_youtube_error(text)   # cookies expired? -> admin
                 if is_network_error(text):
                     # The site itself is unreachable (blocked / down) — not
                     # a bad link. Callers may fall back (TikTok -> tikwm).

@@ -287,5 +287,10 @@
   "shazam_file_too_big": "📦 Файл больше 20 МБ — Telegram не отдаёт его боту. Чтобы распознать песню, пришлите ссылку на видео (Instagram, TikTok, YouTube...).",
   "shazam_busy": "⏳ Shazam сейчас перегружен. Попробуйте ещё раз через минуту.",
   "voice_searching": "🎤 «{text}» — ищу...",
-  "voice_not_understood": "🎤 В голосовом сообщении не удалось распознать ни песню, ни слова.\n\nСкажите название песни или исполнителя чётче или напишите текстом."
+  "voice_not_understood": "🎤 В голосовом сообщении не удалось распознать ни песню, ни слова.\n\nСкажите название песни или исполнителя чётче или напишите текстом.",
+  "health_yt_signin": "⚠️ Cookies YouTube перестали работать.\n\nYouTube блокирует бота («Sign in to confirm you're not a bot»), загрузки с YouTube не работают.\n\nРешение: войдите в YouTube в режиме инкогнито, заново экспортируйте cookies.txt и передайте его Claude.\n\nОшибка: {error}",
+  "health_yt_probe_failed": "⚠️ Проверка YouTube не прошла (не из-за cookies).\n\nВозможно, устарел yt-dlp или проблема с сетью.\n\nОшибка: {error}",
+  "health_yt_recovered": "✅ YouTube снова работает нормально.",
+  "health_cookies_expiring": "⏳ Cookies YouTube истекут через {days} дн.\n\nОбновите заранее: войдите в YouTube в режиме инкогнито и заново экспортируйте cookies.txt.",
+  "health_cookies_nologin": "⚠️ В cookies.txt нет сессии входа в YouTube. Загрузки могут остановиться с ошибкой «Sign in»."
 }
