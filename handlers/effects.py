@@ -367,16 +367,53 @@ async def _send_result(
 # --------------------------------------------------------------------------- #
 # Media received -> offer the action menu (recognize / apply effect)
 # --------------------------------------------------------------------------- #
-@router.message(F.audio | F.video | F.video_note)
+TELEGRAM_DOWNLOAD_LIMIT = 20 * 1024 * 1024
+_AUDIO_EXTS = {".mp3", ".m4a", ".aac", ".ogg", ".oga", ".opus", ".wav", ".flac", ".wma", ".amr"}
+_VIDEO_EXTS = {".mp4", ".mov", ".mkv", ".webm", ".avi", ".3gp", ".m4v", ".wmv", ".flv"}
+
+
+def document_media_kind(doc: Any) -> Optional[str]:
+    """
+    "audio" / "video" for a media file sent as a document, else None.
+
+    Users often send songs and clips "as a file" (no compression), which
+    Telegram delivers as a document. The MIME type decides; the file name
+    extension covers clients that send application/octet-stream. Other
+    documents (PDF, ZIP...) are ignored silently, as before (groups!).
+    """
+    if doc is None:
+        return None
+    mime = (doc.mime_type or "").lower()
+    if mime.startswith("audio/"):
+        return "audio"
+    if mime.startswith("video/"):
+        return "video"
+    suffix = Path(doc.file_name or "").suffix.lower()
+    if suffix in _AUDIO_EXTS:
+        return "audio"
+    if suffix in _VIDEO_EXTS:
+        return "video"
+    return None
+
+
+@router.message(F.audio | F.video | F.video_note | F.document.func(document_media_kind))
 async def handle_effect_media(message: Message, _: Callable[..., str]) -> None:
     """
-    Offer the action menu when the user sends audio / video / video note.
+    Offer the action menu when the user sends audio / video / video note,
+    or one of those as a file (document).
 
     The menu lets the user either recognize the song (Shazam) or apply an
     effect. Only lightweight metadata is stored; the media is downloaded
     later, once the user picks an action.
     """
-    if message.audio:
+    doc_kind = document_media_kind(message.document)
+    if doc_kind is not None:
+        kind = doc_kind
+        media = message.document
+        name = media.file_name or ("Audio" if kind == "audio" else "Video")
+        title = Path(name).stem if kind == "audio" else name
+        performer = ""
+    elif message.audio:
         kind = "audio"
         media = message.audio
         title = media.title or media.file_name or "Audio"
@@ -391,6 +428,12 @@ async def handle_effect_media(message: Message, _: Callable[..., str]) -> None:
         media = message.video_note
         title = "Video note"
         performer = ""
+
+    # The Bot API only downloads files up to 20 MB: say so now instead of
+    # offering a menu whose every action would fail.
+    if (getattr(media, "file_size", 0) or 0) > TELEGRAM_DOWNLOAD_LIMIT:
+        await safe_send(message, _("shazam_file_too_big"))
+        return
 
     token = uuid.uuid4().hex[:16]
     _cache_token(
