@@ -29,7 +29,7 @@
   "change_language": "🌐 Tilni o‘zgartirish",
   "history": "📜 Tarix",
   "help": "❓ Yordam",
-  "help_text": "❓ Yordam\n\n📥 Instagram, TikTok, YouTube, Snapchat, Likee, Pinterest yoki Threads havolasini yuboring — bot yuklab beradi (video yoki audio).\n\n🔎 Qo'shiq yoki ijrochi nomini yozing — topib, MP3 qilib beraman.\n\n🎧 Audio ostidagi tugmalar:\n• ❤️/💔 — pleylistga saqlash\n• 🎛 Effektlar: Slowed, Slowed + Reverb, 8D, Carrazeria\n• 🎬 Videosini ham olish\n\n🎤 Shazam: ovozli xabar, audio yoki video yuboring — qo'shiqni aniqlayman.\n\n🎭 /mood — kayfiyat bo'yicha musiqa\n🎯 /foryou — siz uchun tavsiyalar\n🔥 /top — hafta topi (har dushanba obuna bo'lish mumkin)\n🆕 /new — yangi qo'shiqlar\n🎵 /my — pleylistingiz (tinglash va do'stga ulashish)\n🎮 /quiz — \"Qo'shiqni top\" o'yini (guruhlarda zo'r!)\n\n💬 Istalgan chatda: @{bot} qo'shiq nomi — qo'shiqni darhol yuboring.\n\n⚙️ /settings — til va tarix. Bot guruhlarda ham ishlaydi.\n⚠️ Fayl hajmi: {limit} MB gacha.",
+  "help_text": "❓ Yordam\n\n📥 Instagram, TikTok, YouTube, Snapchat, Likee, Pinterest yoki Threads havolasini yuboring — bot yuklab beradi (video yoki audio).\n\n🔎 Qo'shiq yoki ijrochi nomini yozing — topib, MP3 qilib beraman.\n🗣 Yoki ovozli xabarda ayting (masalan: «Yulduz Usmonova») — topib beraman.\n\n🎧 Audio ostidagi tugmalar:\n• ❤️/💔 — pleylistga saqlash\n• 🎛 Effektlar: Slowed, Slowed + Reverb, 8D, Carrazeria\n• 🎬 Videosini ham olish\n\n🎤 Shazam: ovozli xabar, audio yoki video yuboring — qo'shiqni aniqlayman.\n\n🎭 /mood — kayfiyat bo'yicha musiqa\n🎯 /foryou — siz uchun tavsiyalar\n🔥 /top — hafta topi (har dushanba obuna bo'lish mumkin)\n🆕 /new — yangi qo'shiqlar\n🎵 /my — pleylistingiz (tinglash va do'stga ulashish)\n🎮 /quiz — \"Qo'shiqni top\" o'yini (guruhlarda zo'r!)\n\n💬 Istalgan chatda: @{bot} qo'shiq nomi — qo'shiqni darhol yuboring.\n\n⚙️ /settings — til va tarix. Bot guruhlarda ham ishlaydi.\n⚠️ Fayl hajmi: {limit} MB gacha.",
   "history_empty": "📜 Tarix hozircha bo‘sh.",
   "history_title": "📜 So‘nggi amallar:",
   "back": "⬅️ Orqaga",
@@ -285,5 +285,7 @@
   "backup_unavailable": "ℹ️ Zaxira faqat SQLite bazasi uchun ishlaydi.",
   "cmd_backup": "🗄 Bazaning zaxira nusxasi",
   "shazam_file_too_big": "📦 Fayl 20 MB dan katta, Telegram uni botga bermaydi. Qo‘shiqni aniqlash uchun videoning linkini yuboring (Instagram, TikTok, YouTube...).",
-  "shazam_busy": "⏳ Shazam hozir juda band. 1 daqiqadan so‘ng qayta urinib ko‘ring."
+  "shazam_busy": "⏳ Shazam hozir juda band. 1 daqiqadan so‘ng qayta urinib ko‘ring.",
+  "voice_searching": "🎤 «{text}» — qidirilmoqda...",
+  "voice_not_understood": "🎤 Ovozli xabardan qo‘shiq ham, so‘z ham aniqlanmadi.\n\nQo‘shiq yoki san’atkor nomini aniqroq ayting yoki yozib yuboring."
 }

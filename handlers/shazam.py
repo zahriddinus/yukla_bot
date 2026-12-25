@@ -26,11 +26,14 @@ from database import AsyncSessionLocal
 from database import crud
 from services.cache import cache_get, cache_set
 from services.recognizer import RecognitionError, Recognizer, SongResult, fmt_offset
+from middlewares.i18n import resolve_language
+from services import speech
 from services.signature import branded
 from services.task_manager import spawn, user_download_gate
 from utils.telegram import (
     safe_answer,
     safe_delete,
+    safe_edit,
     safe_send,
     send_processing_message,
     user_id_of,
@@ -224,7 +227,17 @@ async def recognize_media(
     path: Optional[Path] = None
     try:
         path = await _download_by_id(user_id, message.bot, file_id, kind)
-        songs = await recognizer.recognize_all(path)
+        if _is_voice_query(message, kind):
+            songs, spoken = await _recognize_or_transcribe(path, user_id)
+            if not songs:
+                await safe_delete(status)
+                if spoken:
+                    await _voice_search(message, spoken, _)
+                else:
+                    await message.answer(_("voice_not_understood"))
+                return
+        else:
+            songs = await recognizer.recognize_all(path)
     except RecognitionError as exc:
         logger.info("Recognition failed: %s", exc.detail)
         await safe_delete(status)
@@ -251,6 +264,54 @@ async def recognize_media(
 
     await safe_delete(status)
     await reply_songs(message, songs, kind, user_id, _)
+
+
+def _is_voice_query(message: Message, kind: str) -> bool:
+    """A short voice note may be a spoken search ("Yulduz"), not a song."""
+    if kind != "voice" or not speech.enabled():
+        return False
+    duration = getattr(message.voice, "duration", 0) or 0
+    return duration <= speech.MAX_SECONDS
+
+
+async def _recognize_or_transcribe(
+    path: Path, user_id: int
+) -> tuple[list[SongResult], Optional[str]]:
+    """
+    Shazam first; speech-to-text only when no song was found.
+
+    A song always wins (the user held the phone to a speaker). Speech is a
+    paid API, so it runs only for notes Shazam could not match (or when
+    Shazam is rate-limited); the transcript then becomes a search.
+    """
+    try:
+        return await recognizer.recognize_all(path), None
+    except RecognitionError as exc:
+        language = await resolve_language(user_id)
+        try:
+            spoken = await speech.transcribe(path, language)
+        except Exception:  # noqa: BLE001 - speech is best effort
+            logger.exception("Voice transcription failed")
+            spoken = None
+        if spoken:
+            logger.info("Voice note is speech (%s): %r", exc.detail, spoken)
+            return [], spoken
+        if exc.key == "shazam_busy":
+            raise
+        return [], None
+
+
+async def _voice_search(message: Message, spoken: str, _: Callable[..., str]) -> None:
+    """Search YouTube for what the user said and show the usual result list."""
+    from handlers.search import SearchFailed, search_songs, show_results  # avoid import cycle
+
+    status = await message.answer(_("voice_searching", text=spoken), parse_mode=None)
+    try:
+        results = await search_songs(spoken)
+    except SearchFailed:
+        await safe_edit(status, _("search_error"))
+        return
+    await show_results(message, spoken, results, _, status=status, icon="🎤")
 
 
 async def reply_songs(

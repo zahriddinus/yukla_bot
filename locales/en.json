@@ -29,7 +29,7 @@
   "change_language": "🌐 Change language",
   "history": "📜 History",
   "help": "❓ Help",
-  "help_text": "❓ Help\n\n📥 Send an Instagram, TikTok, YouTube, Snapchat, Likee, Pinterest or Threads link — the bot downloads it (video or audio).\n\n🔎 Type a song or artist name — I'll find it and send an MP3.\n\n🎧 Buttons under audio:\n• ❤️/💔 — save to playlist\n• 🎛 Effects: Slowed, Slowed + Reverb, 8D, Carrazeria\n• 🎬 Get the video too\n\n🎤 Shazam: send a voice message, audio or video — I'll recognize the song.\n\n🎭 /mood — music by mood\n🎯 /foryou — picks for you\n🔥 /top — top of the week (subscribe for Mondays)\n🆕 /new — new songs\n🎵 /my — your playlist (listen & share)\n🎮 /quiz — \"Guess the song\" game (great in groups!)\n\n💬 In any chat: @{bot} song name — send a song instantly.\n\n⚙️ /settings — language & history. Works in groups too.\n⚠️ File size: up to {limit} MB.",
+  "help_text": "❓ Help\n\n📥 Send an Instagram, TikTok, YouTube, Snapchat, Likee, Pinterest or Threads link — the bot downloads it (video or audio).\n\n🔎 Type a song or artist name — I'll find it and send an MP3.\n🗣 Or say it in a voice message (e.g. “Imagine Dragons”) — I'll find it.\n\n🎧 Buttons under audio:\n• ❤️/💔 — save to playlist\n• 🎛 Effects: Slowed, Slowed + Reverb, 8D, Carrazeria\n• 🎬 Get the video too\n\n🎤 Shazam: send a voice message, audio or video — I'll recognize the song.\n\n🎭 /mood — music by mood\n🎯 /foryou — picks for you\n🔥 /top — top of the week (subscribe for Mondays)\n🆕 /new — new songs\n🎵 /my — your playlist (listen & share)\n🎮 /quiz — \"Guess the song\" game (great in groups!)\n\n💬 In any chat: @{bot} song name — send a song instantly.\n\n⚙️ /settings — language & history. Works in groups too.\n⚠️ File size: up to {limit} MB.",
   "history_empty": "📜 History is empty.",
   "history_title": "📜 Recent actions:",
   "back": "⬅️ Back",
@@ -285,5 +285,7 @@
   "backup_unavailable": "ℹ️ Backups work only with a SQLite database.",
   "cmd_backup": "🗄 Database backup",
   "shazam_file_too_big": "📦 The file is over 20 MB, so Telegram won't hand it to the bot. To find the song, send the video's link instead (Instagram, TikTok, YouTube...).",
-  "shazam_busy": "⏳ Shazam is busy right now. Please try again in a minute."
+  "shazam_busy": "⏳ Shazam is busy right now. Please try again in a minute.",
+  "voice_searching": "🎤 “{text}” — searching...",
+  "voice_not_understood": "🎤 Couldn’t recognize a song or any words in this voice message.\n\nSay the song or artist name more clearly, or type it."
 }

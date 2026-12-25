@@ -121,6 +121,12 @@ class Settings:
     # 10,000 quota units/day (~100 searches/day, 100 units per search).
     youtube_api_key: str = os.getenv("YOUTUBE_API_KEY", "")
 
+    # Google Cloud Speech-to-Text API key (your own project, billing on).
+    # When set, a short voice message that is not a song ("Yulduz") is
+    # transcribed and searched. Empty = voice messages go to Shazam only.
+    # SPEECH_DAILY_LIMIT (default 150) caps requests per day to cap the cost.
+    google_speech_key: str = os.getenv("GOOGLE_SPEECH_KEY", "")
+
     # Proxy used ONLY for YouTube (yt-dlp). YouTube answers "Sign in to
     # confirm you're not a bot" to datacenter IPs (Oracle, AWS, ...); a local
     # Cloudflare WARP proxy (scripts/setup_warp.sh) gives it a clean IP.

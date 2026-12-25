@@ -208,14 +208,14 @@ def _escape_html(text: str) -> str:
 
 
 def _build_text(
-    results: list[dict[str, Any]], page: int, total: int, query: str
+    results: list[dict[str, Any]], page: int, total: int, query: str, icon: str = "🔍"
 ) -> str:
     """Build the compact text listing results for the current page."""
     start = page * RESULTS_PER_PAGE
     end = start + RESULTS_PER_PAGE
     page_items = results[start:end]
 
-    lines: list[str] = [f"🔍 <b>{_escape_html(query)}</b>", ""]
+    lines: list[str] = [f"{icon} <b>{_escape_html(query)}</b>", ""]
     for i, item in enumerate(page_items, start=start + 1):
         raw = " ".join(str(item["title"]).split())   # collapse runs of spaces
         hint = item.get("artist_hint") or ""
@@ -352,12 +352,14 @@ async def show_results(
     results: list[dict[str, Any]],
     _: Callable[..., str],
     status: Optional[Message] = None,
+    icon: str = "🔍",
 ) -> None:
     """
     Render a numbered, pickable result list (same UI as a text search).
 
-    Used by the text search, /mood and recommendations. `status` (a
-    "searching..." message) is edited in place when given.
+    Used by the text search, voice search, /mood and recommendations.
+    `status` (a "searching..." message) is edited in place when given;
+    `icon` heads the list (🎤 for a spoken query).
     """
     if not results:
         if status is None or not await safe_edit(status, _("search_nothing")):
@@ -365,8 +367,8 @@ async def show_results(
         return
 
     token = uuid.uuid4().hex[:16]
-    _cache_put(token, {"query": heading, "results": results, "page": 0})
-    text = _build_text(results, 0, len(results), heading)
+    _cache_put(token, {"query": heading, "results": results, "page": 0, "icon": icon})
+    text = _build_text(results, 0, len(results), heading, icon)
     keyboard = _build_keyboard(token, results, 0)
 
     if status is None or not await safe_edit(
@@ -430,7 +432,9 @@ async def handle_page(callback: CallbackQuery, _) -> None:
         return
 
     cache["page"] = page
-    text = _build_text(cache["results"], page, len(cache["results"]), cache["query"])
+    text = _build_text(
+        cache["results"], page, len(cache["results"]), cache["query"], cache.get("icon", "🔍")
+    )
     keyboard = _build_keyboard(token, cache["results"], page)
 
     # Guarded edit: ignores "message to edit not found" (FIX 3).
