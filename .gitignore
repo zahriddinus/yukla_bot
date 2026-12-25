@@ -42,3 +42,4 @@ bgutil-pot-*
 *.backup
 .env.*
 !.env.example
+.pytest_cache/

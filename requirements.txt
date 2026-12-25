@@ -41,3 +41,6 @@ psutil>=5.9.0
 
 # Excel export in the admin panel
 openpyxl>=3.1
+
+# Tests run on the server before every deploy (scripts/auto_update.sh)
+pytest>=8.0
