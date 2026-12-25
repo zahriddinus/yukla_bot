@@ -116,6 +116,7 @@ ${summary}"
 # Telegram message to the admin (best effort; token stays on the server).
 notify() {
     local env_file="${APP_DIR:-/opt/yukla-bot}/.env" token admin
+    [[ -z "${NO_NOTIFY:-}" ]] || { echo "[ytdlp-update] (notify skipped) $1"; return 0; }
     token="$(grep -E '^BOT_TOKEN=' "$env_file" | head -1 | cut -d= -f2- | tr -d "\"'\r")"
     admin="$(grep -E '^ADMIN_ID=' "$env_file" | head -1 | cut -d= -f2- | tr -d "\"'\r ")"
     [[ -n "$token" && -n "$admin" ]] || return 0
