@@ -59,6 +59,7 @@
   "login_required": "🔒 This content is private or requires signing in — it couldn't be downloaded. Please send a link to a public post or video.",
   "image_post": "🖼 Downloading image post...",
   "instagram_image_post": "🖼 Downloading Instagram images...",
+  "image_failed": "🖼 Couldn't download the photos from this post. Make sure the post is public and try again.",
   "processing_background": "⏳ Processing... Please wait.",
   "too_many_downloads": "⏳ Too many downloads at once. Please wait a few minutes and try again.",
   "video_unavailable": "❌ This video is unavailable or has been removed.",

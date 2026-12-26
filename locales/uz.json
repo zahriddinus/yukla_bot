@@ -98,6 +98,7 @@
   "new_title": "🆕 Yangi qo'shiqlar:",
   "processing_background": "⏳ Ishlanmoqda... Kuting.",
   "instagram_image_post": "🖼 Instagram rasmlari yuklanmoqda...",
+  "image_failed": "🖼 Bu postdagi rasmlarni yuklab bo'lmadi. Post ochiq (public) ekanini tekshirib, qayta urinib ko'ring.",
   "too_many_downloads": "⏳ Bir vaqtda juda ko'p yuklab olishlar. Bir necha daqiqa kuting va qayta urinib ko'ring.",
   "bulk_confirm": "📋 <b>{title}</b>\n\nBirinchi {count} ta video yuklab olinadi. Formatni tanlang:",
   "bulk_started": "📥 Yuklab olish boshlandi: {total} ta fayl",

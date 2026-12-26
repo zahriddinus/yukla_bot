@@ -38,6 +38,7 @@ from yt_dlp.networking.impersonate import ImpersonateTarget
 from config import settings
 from services import health
 from services import audio_utils
+from services import gallery
 from services.tiktok_fallback import is_network_error
 from utils.url_utils import extract_youtube_video_id
 
@@ -839,7 +840,7 @@ class Downloader:
             except Exception as exc:  # noqa: BLE001 - fall back to video
                 logger.debug("%s meta probe failed: %s", platform, exc)
                 # For /p/ URLs a probe failure almost always means an image.
-                if is_instagram_image:
+                if is_instagram_image or "no video" in str(exc).lower():
                     return "image"
 
         return "video"
@@ -1150,6 +1151,12 @@ class Downloader:
 
         # Task queue: wait for a free slot
         async with self._semaphore:
+            # Photo posts: yt-dlp only knows videos, gallery-dl reads images.
+            if kind == "image" and platform in gallery.GALLERY_PLATFORMS:
+                try:
+                    return await self._gallery_download(url, platform, name)
+                except DownloadError as exc:
+                    logger.info("gallery-dl failed for %s (%s), trying yt-dlp", url, exc.key)
             try:
                 if kind == "audio":
                     opts = self._audio_opts(name, platform)
@@ -1195,34 +1202,20 @@ class Downloader:
                     or "no longer available" in text
                 ):
                     raise DownloadError("video_unavailable", str(exc)) from exc
-                if "no video found" in text or "no video formats found" in text:
-                    # The link may be a photo post / slideshow, not a video.
-                    # Retry once as an image gallery before giving up.
-                    if (
-                        not as_audio
-                        and kind == "video"
-                        and platform in {"tiktok", "instagram"}
-                    ):
-                        logger.info(
-                            "No video formats for %s → retrying as image gallery",
-                            url,
-                        )
-                        kind = "image"
-                        try:
-                            info = await asyncio.to_thread(
-                                self._run_download_with_fallback,
-                                url,
-                                self._image_opts(name, platform),
-                            )
-                        except yt_dlp.utils.DownloadError as retry_exc:
-                            raise DownloadError(
-                                "image_post", str(retry_exc)
-                            ) from retry_exc
-                    else:
-                        raise DownloadError(
-                            "invalid_link" if "no video found" in text else "image_post",
-                            str(exc),
-                        ) from exc
+                if (
+                    "no video found" in text
+                    or "no video formats found" in text
+                    or "there is no video" in text
+                    or "no video could be found" in text
+                ):
+                    # The link is a photo post / slideshow, not a video.
+                    if not as_audio and kind == "video" and platform in gallery.GALLERY_PLATFORMS:
+                        logger.info("No video in %s → downloading its photos", url)
+                        return await self._gallery_download(url, platform, name)
+                    raise DownloadError(
+                        "invalid_link" if "no video found" in text else "image_failed",
+                        str(exc),
+                    ) from exc
                 raise DownloadError("download_failed", str(exc)) from exc
             except Exception as exc:  # noqa: BLE001 - any unexpected failure
                 logger.exception("Unexpected download error for %s", url)
@@ -1237,6 +1230,21 @@ class Downloader:
         if platform == "snapchat" and not as_audio:
             result.watermarked = True
         return result
+
+    async def _gallery_download(self, url: str, platform: str, name: str) -> DownloadResult:
+        """Photos of a post through gallery-dl (see services/gallery.py)."""
+        try:
+            files = await gallery.download_images(url, self._out_dir, name)
+        except gallery.GalleryError as exc:
+            raise DownloadError(exc.key, exc.detail) from exc
+        return DownloadResult(
+            file_path=files[0],
+            platform=platform,
+            content_type="image",
+            filesize=sum(f.stat().st_size for f in files),
+            webpage_url=url,
+            extra_files=files[1:],
+        )
 
     async def _build_result(
         self, info: dict[str, Any] | None, platform: str, kind: str, name: str
