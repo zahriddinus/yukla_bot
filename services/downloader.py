@@ -799,6 +799,8 @@ class Downloader:
         # stream). A cheap flat probe tells image posts apart from videos:
         # video entries report a duration, photo-slideshow entries do not.
         if platform == "tiktok":
+            if "/photo/" in url:          # yt-dlp: "Unsupported URL"
+                return "image"
             try:
                 probe_opts = self._collection_opts(1)
                 self._maybe_add_impersonate(probe_opts, platform)
@@ -1193,6 +1195,10 @@ class Downloader:
                 if "unsupported url scheme" in text:
                     raise DownloadError("invalid_link", str(exc)) from exc
                 if "unsupported url" in text:
+                    # A short link (vm.tiktok.com) that resolved to a photo post.
+                    if not as_audio and kind == "video" and platform in gallery.GALLERY_PLATFORMS:
+                        logger.info("yt-dlp cannot read %s → trying its photos", url)
+                        return await self._gallery_download(url, platform, name)
                     raise DownloadError("unsupported_url", str(exc)) from exc
                 if (
                     "unavailable" in text

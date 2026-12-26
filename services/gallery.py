@@ -22,7 +22,7 @@ logger = logging.getLogger(__name__)
 
 # Platforms whose photo posts gallery-dl can read (the bot's own list).
 GALLERY_PLATFORMS: frozenset[str] = frozenset(
-    {"instagram", "pinterest", "tiktok", "snapchat"}
+    {"instagram", "pinterest", "tiktok"}
 )
 
 MAX_IMAGES = 10                       # one Telegram album
